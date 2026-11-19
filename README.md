@@ -1,0 +1,62 @@
+# Concertino Ticketing — Phase 2 (auth)
+
+Responsive ticketing frontend for Concertino Jakarta, built with Next.js 15, TypeScript, Tailwind v4 and Supabase Auth.
+
+## Start
+
+```bash
+npm install
+cp .env.example .env.local   # fill NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+npm run dev -- -p 3002
+```
+
+Open http://localhost:3002
+
+### Supabase settings
+
+*Authentication → URL Configuration*:
+
+- Site URL: `http://localhost:3002` (production: the real domain)
+- Redirect URLs: `http://localhost:3002/auth/confirm` and the production equivalent
+
+The `/auth/confirm` route accepts both the default email link (`?code=`) and custom templates using `?token_hash={{ .TokenHash }}&type=email`. Custom templates work from any browser; the default one only works in the browser where the user registered.
+
+## Routes
+
+- `/` — homepage
+- `/login`, `/register` — Supabase email + password auth
+- `/account` — signed-in member area (protected by `src/middleware.ts`)
+- `/auth/confirm` — email verification callback
+- `/auth/signout` — POST to sign out
+- `/seats` — seat-map demo
+- `/admin` — admin quota demo (not authenticated)
+- `/check-in` — check-in demo
+
+**Important:** Accounts are real, but no orders, tickets, payments or check-ins are created yet. Seat locking, Midtrans payment verification and admin/crew roles are still to be built. Do not use this to sell tickets.
+
+## Deploy to Hostinger (Node.js Web App)
+
+Production domain: `https://concertinojakarta.agenzkreatifindonesia.com`. Requires the Business or Cloud plan. Auth and data stay in Supabase.
+
+1. **Create the web app:** hPanel → *Websites* → *Add website* → *Node.js Web App*. Choose *Import Git repository* → *Connect with GitHub* → pick `concertino-ticketing`, branch `main`.
+2. **Build settings:**
+   - Framework preset: **Next.js**
+   - Node version: **22**
+   - Root directory: `/`
+   - Package manager: npm
+   - Build command: `npm run build`
+   - Start command: `npm start`
+   - Output directory: `.next`
+3. **Environment variables** (set them **before** the first build, since `NEXT_PUBLIC_*` is embedded at build time):
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+4. **Domain:** in the web app's *Domains* settings, connect `concertinojakarta.agenzkreatifindonesia.com`.
+   - If `agenzkreatifindonesia.com` uses Hostinger DNS, hPanel creates the record automatically.
+   - Otherwise add the CNAME or A record hPanel shows at your DNS provider.
+   - Wait for SSL to turn active (usually minutes, up to 24 hours for DNS).
+5. **Supabase → Authentication → URL Configuration:**
+   - Site URL: `https://concertinojakarta.agenzkreatifindonesia.com`
+   - Redirect URLs: add `https://concertinojakarta.agenzkreatifindonesia.com/auth/confirm` (keep the localhost one for development)
+6. Every push to `main` redeploys automatically. Saving environment variables also triggers a redeploy.
+
+Before selling real tickets, implement seat locking, Midtrans payment verification and admin roles, and run a security review.
