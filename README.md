@@ -21,10 +21,29 @@ Open http://localhost:3002
 
 The `/auth/confirm` route accepts both the default email link (`?code=`) and custom templates using `?token_hash={{ .TokenHash }}&type=email`. Custom templates work from any browser; the default one only works in the browser where the user registered.
 
+### Email (SMTP and templates)
+
+Supabase's built-in mailer only delivers to members of your Supabase team and is heavily rate limited, so real customers won't receive verification emails until custom SMTP is set up.
+
+1. **Create a sender mailbox**, e.g. `noreply@agenzkreatifindonesia.com` (hPanel → *Email*; included with the Business plan).
+2. **Supabase → Authentication → Emails → SMTP Settings** → *Enable custom SMTP*:
+   - Sender email: `noreply@agenzkreatifindonesia.com`, sender name: `Concertino Jakarta`
+   - Host: `smtp.hostinger.com`, port: `465`
+   - Username: the full mailbox address; password: the mailbox password
+3. **Authentication → Rate Limits:** raise *emails per hour* to fit expected sign-ups (e.g. 100).
+4. **Authentication → Emails → Templates:** paste the HTML from `supabase/templates/`:
+   - *Confirm signup* → `confirm-signup.html` (subject: `Confirm your Concertino account`)
+   - *Reset password* → `reset-password.html` (subject: `Reset your Concertino password`)
+   - *Magic link* → `magic-link.html` (subject: `Your Concertino sign-in link`)
+5. **URL Configuration → Redirect URLs:** make sure `https://concertinojakarta.agenzkreatifindonesia.com/**` is allowed.
+
+To keep mail out of spam, add SPF, DKIM and DMARC for the sender domain (hPanel → *Email* → *Connect domain* shows the records; they are set automatically when the domain uses Hostinger DNS).
+
 ## Routes
 
 - `/` — homepage
 - `/login`, `/register` — Supabase email + password auth
+- `/forgot-password`, `/reset-password` — password reset by email
 - `/account` — signed-in member area (protected by `src/middleware.ts`)
 - `/auth/confirm` — email verification callback
 - `/auth/signout` — POST to sign out

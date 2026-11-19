@@ -137,6 +137,10 @@ export default function Login() {
               </button>
             </div>
 
+            <Link href="/forgot-password" className="small" style={{ alignSelf: "flex-end", color: "#8c4a4e", textDecoration: "underline" }}>
+              Forgot password?
+            </Link>
+
             <button
               type="submit"
               className="premium-button full-button"
