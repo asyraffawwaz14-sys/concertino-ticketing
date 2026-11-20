@@ -265,3 +265,53 @@ export async function getPromoCodesWithUsage(): Promise<PromoWithUsage[]> {
     };
   });
 }
+
+export type TicketStatus = "valid" | "used" | "void";
+
+export type Ticket = {
+  id: string;
+  token: string;
+  status: TicketStatus;
+  checked_in_at: string | null;
+  created_at: string;
+  order: { code: string; customer_name: string | null; customer_email: string | null; payment_type: string | null } | null;
+  event: { slug: string; title: string; starts_at: string | null; venue: { name: string; city: string } | null } | null;
+  seat: { section: string; row_label: string; seat_number: number } | null;
+  tier: { name: string; color: string } | null;
+};
+
+const TICKET_FIELDS =
+  "id, token, status, checked_in_at, created_at, order:orders(code, customer_name, customer_email, payment_type), event:events(slug, title, starts_at, venue:venues(name, city)), seat:seats(section, row_label, seat_number), tier:ticket_tiers(name, color)";
+
+const bySeat = (a: Ticket, b: Ticket) =>
+  (a.seat?.row_label ?? "").localeCompare(b.seat?.row_label ?? "") || (a.seat?.seat_number ?? 0) - (b.seat?.seat_number ?? 0);
+
+export async function getMyTickets(): Promise<Ticket[]> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return [];
+  // Explicit filter: staff can read every ticket through RLS.
+  const { data, error } = await supabase.from("tickets").select(TICKET_FIELDS).eq("user_id", user.id).neq("status", "void");
+  if (error) throw error;
+  return (data as unknown as Ticket[]).sort(bySeat);
+}
+
+export async function getMyTicket(id: string): Promise<Ticket | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data } = await supabase.from("tickets").select(TICKET_FIELDS).eq("id", id).eq("user_id", user.id).maybeSingle();
+  return data as unknown as Ticket | null;
+}
+
+// Staff only: RLS returns nothing for other users, so a non-staff lookup is simply "not found".
+export async function getTicketByToken(token: string): Promise<Ticket | null> {
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("tickets").select(TICKET_FIELDS).eq("token", token).maybeSingle();
+  return data as unknown as Ticket | null;
+}

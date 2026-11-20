@@ -13,3 +13,12 @@ export function publicOrigin(request: NextRequest) {
 
   return `${proto}://${host.split(",")[0].trim()}`;
 }
+
+// Same as publicOrigin, for server components (no request object, only headers()).
+export async function serverOrigin() {
+  const { headers } = await import("next/headers");
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto")?.split(",")[0].trim() ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host.split(",")[0].trim()}`;
+}

@@ -22,7 +22,7 @@ const COPY: Record<OrderStatus, { title: string; body: string }> = {
   },
   paid: {
     title: "Payment confirmed",
-    body: "Your seats are booked. E-tickets with QR codes will appear in your account in the next phase.",
+    body: "Your seats are booked. Your e-tickets with QR codes are ready below.",
   },
   expired: {
     title: "Payment window closed",
@@ -75,7 +75,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
   if (status === "paid" && order.payment_type === "invitation") {
     copy = {
       title: "You're on the guest list",
-      body: `Your complimentary seats are booked with code ${order.promo_code}. E-tickets with QR codes will appear in your account in the next phase.`,
+      body: `Your complimentary seats are booked with code ${order.promo_code}. Your e-tickets with QR codes are ready below.`,
     };
   }
   if (status === "failed" && order.review_note) {
@@ -189,6 +189,11 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
         </section>
 
         <div className="flex" style={{ marginTop: 30 }}>
+          {status === "paid" && (
+            <Link className="premium-button" href="/tickets">
+              View e-tickets <ArrowUpRight size={18} />
+            </Link>
+          )}
           {(status === "expired" || status === "cancelled" || status === "failed") && order.event && (
             <Link className="premium-button" href={`/events/${order.event.slug}/seats`}>
               Choose seats again <ArrowUpRight size={18} />

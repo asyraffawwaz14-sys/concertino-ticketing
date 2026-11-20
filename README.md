@@ -82,6 +82,14 @@ Buyers enter the code after holding seats and before checkout. `check_promo` pre
 
 Every redemption is an order linked to its code, so the admin table shows uses, seats issued, amount waived and who redeemed each code. Deactivating a code stops new redemptions without touching existing orders. Buyers can cancel an unpaid transfer order (before uploading a proof) to restart checkout with a code.
 
+## E-tickets
+
+When an order becomes paid (Midtrans settlement, admin-confirmed transfer, or a free invitation), `finalize_order` issues one row in `tickets` per seat inside the same transaction. Each ticket has a 64-character random `token`; a partial unique index allows only one live ticket per seat.
+
+- `/tickets` lists the signed-in user's tickets; `/tickets/[id]` shows one full-screen for the door. QR codes are rendered server-side as SVG with the `qrcode` package.
+- The QR encodes `https://<domain>/scan/<token>`. Admins and crew who open it see whether the ticket is valid, already used or void; anyone else sees a neutral message, and RLS hides ticket data from them even with the token.
+- Tickets are never written directly by clients; check-in (Phase 6) will mark them `used` through a function.
+
 ## Payments (Midtrans)
 
 Flow: hold seats → **Checkout** creates an order (`create_order`) and keeps the seats locked for 15 minutes → the customer pays on the Midtrans Snap page → Midtrans calls our webhook → the server verifies the signature, re-reads the transaction from Midtrans, checks the amount, and calls `finalize_order`, which marks the seats sold (or releases them on expiry, cancellation or failure). A payment that arrives after its seats were released marks the order `conflict` for a manual refund.
@@ -113,10 +121,12 @@ Without the keys, checkout answers "Payments are not configured yet." Switch to 
 - `/account` — signed-in member area (protected by `src/middleware.ts`)
 - `/auth/confirm` — email verification callback
 - `/auth/signout` — POST to sign out
+- `/tickets`, `/tickets/[id]` — the user's e-tickets with QR codes
+- `/scan/[token]` — QR target; staff see ticket validity
 - `/admin` — admins only: orders with transfer proofs to confirm or reject, sales and invitation totals, promo & invitation codes, payment settings
 - `/check-in` — admins and crew only (scan simulation for now)
 
-**Important:** Accounts, event data and orders are real. Payments are manual transfers confirmed by an admin until a gateway is approved. E-tickets, check-in and the admin editor are still to be built. Do not use this to sell tickets.
+**Important:** Accounts, event data and orders are real. Payments are manual transfers confirmed by an admin until a gateway is approved. Door check-in and the event editor are still to be built. Do not use this to sell tickets.
 
 ## Deploy to Hostinger (Node.js Web App)
 
