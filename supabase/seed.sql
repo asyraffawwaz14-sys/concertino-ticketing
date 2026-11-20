@@ -1,22 +1,18 @@
--- Starter data matching the original seat-map demo. Replace venue, date and layout with real details.
+-- Starter data for The Prelude. Replace venue and date with real details.
+-- Layout: rows A–J, 32 seats per row in 4 blocks of 8 (aisles between blocks) = 320 seats.
+-- Rows A–E are Sapphire, F–J are Gold.
 -- Safe to re-run: every insert is keyed on a natural unique column.
 
-with venue as (
-  insert into public.venues (name, city)
-  select 'Venue to be announced', 'Jakarta'
-  where not exists (select 1 from public.venues where name = 'Venue to be announced')
-  returning id
-), v as (
-  select id from venue
-  union all
-  select id from public.venues where name = 'Venue to be announced'
-  limit 1
-)
-insert into public.seats (venue_id, row_label, seat_number)
-select v.id, r.row_label, n
-from v
-cross join (values ('H'), ('I'), ('J'), ('K')) as r (row_label)
-cross join generate_series(25, 32) as n
+insert into public.venues (name, city)
+select 'Venue to be announced', 'Jakarta'
+where not exists (select 1 from public.venues where name = 'Venue to be announced');
+
+insert into public.seats (venue_id, section, row_label, seat_number)
+select v.id, 'Block ' || ((n - 1) / 8 + 1), r.row_label, n
+from public.venues v
+cross join unnest(array['A','B','C','D','E','F','G','H','I','J']) as r (row_label)
+cross join generate_series(1, 32) as n
+where v.name = 'Venue to be announced'
 on conflict do nothing;
 
 insert into public.events (slug, title, subtitle, description, venue_id, status)
@@ -39,14 +35,12 @@ cross join (values
 where e.slug = 'the-prelude'
 on conflict (event_id, name) do nothing;
 
--- Rows H–I are Sapphire, J–K are Gold; a few seats start as sold, like the demo.
-insert into public.event_seats (event_id, seat_id, tier_id, status)
+insert into public.event_seats (event_id, seat_id, tier_id)
 select
   e.id,
   s.id,
   (select id from public.ticket_tiers
-    where event_id = e.id and name = case when s.row_label in ('H', 'I') then 'Sapphire' else 'Gold' end),
-  case when s.row_label || '-' || s.seat_number in ('H-26', 'I-28', 'J-27') then 'sold' else 'available' end::public.seat_status
+    where event_id = e.id and name = case when s.row_label <= 'E' then 'Sapphire' else 'Gold' end)
 from public.events e
 join public.seats s on s.venue_id = e.venue_id
 where e.slug = 'the-prelude'

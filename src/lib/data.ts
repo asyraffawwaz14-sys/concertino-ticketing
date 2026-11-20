@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
+import { toSeatCells, type SeatCell, type SeatMapRow } from "@/lib/seats";
 
 export type Role = "customer" | "admin" | "crew";
-export type SeatStatus = "available" | "held" | "sold" | "blocked";
+export type { SeatStatus } from "@/lib/seats";
 
 export type Tier = {
   id: string;
@@ -24,13 +25,7 @@ export type EventSummary = {
   ticket_tiers: Tier[];
 };
 
-export type SeatCell = {
-  id: string;
-  row: string;
-  number: number;
-  status: SeatStatus;
-  tierId: string;
-};
+export type { SeatCell };
 
 const EVENT_FIELDS =
   "id, slug, title, subtitle, description, starts_at, doors_open_at, max_seats_per_order, venue:venues(name, city, address), ticket_tiers(id, name, price, color, sort_order)";
@@ -66,17 +61,10 @@ export async function getEventBySlug(slug: string): Promise<EventSummary | null>
 
 export async function getSeatMap(eventId: string): Promise<SeatCell[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("event_seats")
-    .select("status, tier_id, seat:seats(id, row_label, seat_number)")
-    .eq("event_id", eventId);
+  const { data, error } = await supabase.rpc("get_seat_map", { p_event_id: eventId });
 
   if (error) throw error;
-
-  type Row = { status: SeatStatus; tier_id: string; seat: { id: string; row_label: string; seat_number: number } };
-  return (data as unknown as Row[])
-    .map((r) => ({ id: r.seat.id, row: r.seat.row_label, number: r.seat.seat_number, status: r.status, tierId: r.tier_id }))
-    .sort((a, b) => a.row.localeCompare(b.row) || a.number - b.number);
+  return toSeatCells(data as SeatMapRow[]);
 }
 
 export async function getCurrentRole(): Promise<Role | null> {

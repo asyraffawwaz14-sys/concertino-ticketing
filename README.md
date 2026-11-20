@@ -41,11 +41,19 @@ To keep mail out of spam, add SPF, DKIM and DMARC for the sender domain (hPanel 
 
 ## Database
 
-Migrations live in `supabase/migrations/` and are applied in filename order (Supabase CLI `supabase db push`, or paste each file into the SQL Editor). `supabase/seed.sql` adds a starter event, *The Prelude*, with the demo seat layout.
+Migrations live in `supabase/migrations/` and are applied in filename order (Supabase CLI `supabase db push`, or paste each file into the SQL Editor). `supabase/seed.sql` adds a starter event, *The Prelude*: rows A–J, 32 seats per row in 4 blocks of 8 (320 seats), A–E Sapphire and F–J Gold.
 
 - `profiles` — one row per user, created by a trigger on sign-up; `role` is `customer`, `admin` or `crew`. Only admins (or the SQL Editor) can change roles.
 - `venues`, `seats` — physical layout per venue.
 - `events`, `ticket_tiers`, `event_seats` — what is on sale, at which price, and each seat's status for that event.
+
+Seat holds (Phase 2) go through database functions, never direct table writes:
+
+- `get_seat_map(event)` — seat status for everyone; `mine` marks the caller's own holds. Who holds a seat is never exposed.
+- `hold_seats(event, seats[])` — signed-in users only. Holds all requested seats for 10 minutes or none (`seat_unavailable`), up to the event's `max_seats_per_order` (`too_many_seats`). Concurrent buyers queue on row locks, so a seat can't be held twice.
+- `release_seats(event, seats[] | null)` — releases the caller's holds.
+
+Expired holds count as available immediately and are reclaimed by the next `hold_seats`.
 
 Row Level Security: visitors read published events, tiers and seat status; only admins write. To grant a role:
 
@@ -58,7 +66,7 @@ where id = (select id from auth.users where email = 'person@example.com');
 
 - `/` — homepage, featuring the next published event
 - `/events/[slug]` — event details and ticket categories
-- `/events/[slug]/seats` — live seat map from the database (checkout not enabled yet)
+- `/events/[slug]/seats` — live seat map; signed-in users hold up to 6 seats for 10 minutes (checkout not enabled yet)
 - `/seats` — redirects to the next event's seat map
 - `/login`, `/register` — Supabase email + password auth
 - `/forgot-password`, `/reset-password` — password reset by email
@@ -68,7 +76,7 @@ where id = (select id from auth.users where email = 'person@example.com');
 - `/admin` — admins only (quota demo for now)
 - `/check-in` — admins and crew only (scan simulation for now)
 
-**Important:** Accounts and event data are real, but no orders, tickets, payments or check-ins are created yet. Seat holds, Midtrans payment verification and the admin editor are still to be built. Do not use this to sell tickets.
+**Important:** Accounts and event data are real, but no orders, tickets, payments or check-ins are created yet. Midtrans checkout, e-tickets and the admin editor are still to be built. Do not use this to sell tickets.
 
 ## Deploy to Hostinger (Node.js Web App)
 
