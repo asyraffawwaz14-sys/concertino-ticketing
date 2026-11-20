@@ -5,6 +5,7 @@ import EventForm from "@/components/EventForm";
 import TierEditor from "@/components/TierEditor";
 import AdminSeatGrid from "@/components/AdminSeatGrid";
 import RowLayoutEditor from "@/components/RowLayoutEditor";
+import EventImageEditor from "@/components/EventImageEditor";
 import { getCurrentRole, getEventForAdmin, getSeatMap, getVenues, jakartaParts, formatEventDate } from "@/lib/data";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 
@@ -82,6 +83,11 @@ export default async function AdminEvent({ params }: { params: Promise<{ id: str
               status: event.status,
             }}
           />
+        </section>
+
+        <section className="panel" style={{ marginTop: 24 }}>
+          <h3 className="serif" style={{ fontSize: 24, marginTop: 0 }}>Show image</h3>
+          <EventImageEditor eventId={event.id} slug={event.slug} imagePath={event.image_path} />
         </section>
 
         <section className="panel" style={{ marginTop: 24 }}>

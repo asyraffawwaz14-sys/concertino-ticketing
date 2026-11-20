@@ -28,6 +28,7 @@ export type EventSummary = {
   time_tba: boolean;
   status: "draft" | "published" | "cancelled";
   max_seats_per_order: number;
+  image_path: string | null;
   venue: { name: string; city: string; address: string | null; layout: { markers?: VenueMarker[] } | null } | null;
   ticket_tiers: Tier[];
 };
@@ -35,7 +36,7 @@ export type EventSummary = {
 export type { SeatCell };
 
 const EVENT_FIELDS =
-  "id, slug, title, subtitle, description, starts_at, doors_open_at, time_tba, status, max_seats_per_order, venue:venues(name, city, address, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)";
+  "id, slug, title, subtitle, description, starts_at, doors_open_at, time_tba, status, max_seats_per_order, image_path, venue:venues(name, city, address, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)";
 
 function sortTiers(event: EventSummary): EventSummary {
   return { ...event, ticket_tiers: [...event.ticket_tiers].sort((a, b) => a.sort_order - b.sort_order) };
@@ -184,6 +185,10 @@ export async function getPaymentSettings(): Promise<PaymentSettings | null> {
     .select("mode, manual_window_minutes, bank_name, account_number, account_holder, qris_path, instructions")
     .maybeSingle();
   return data as PaymentSettings | null;
+}
+
+export function eventImageUrl(path: string | null | undefined) {
+  return path ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/event-images/${path}` : null;
 }
 
 export function qrisUrl(path: string | null) {
@@ -354,6 +359,7 @@ export type EventForAdmin = {
   time_tba: boolean;
   max_seats_per_order: number;
   venue_id: string | null;
+  image_path: string | null;
   venue: { name: string; city: string; layout: { markers?: VenueMarker[] } | null } | null;
   ticket_tiers: Tier[];
 };
@@ -364,7 +370,7 @@ export async function getEventForAdmin(id: string): Promise<EventForAdmin | null
   const { data } = await supabase
     .from("events")
     .select(
-      "id, slug, title, subtitle, description, status, starts_at, doors_open_at, time_tba, max_seats_per_order, venue_id, venue:venues(name, city, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)"
+      "id, slug, title, subtitle, description, status, starts_at, doors_open_at, time_tba, max_seats_per_order, venue_id, image_path, venue:venues(name, city, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)"
     )
     .eq("id", id)
     .maybeSingle();
