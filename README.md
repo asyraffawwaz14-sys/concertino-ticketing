@@ -25,9 +25,9 @@ The `/auth/confirm` route accepts both the default email link (`?code=`) and cus
 
 Supabase's built-in mailer only delivers to members of your Supabase team and is heavily rate limited, so real customers won't receive verification emails until custom SMTP is set up.
 
-1. **Create a sender mailbox**, e.g. `noreply@agenzkreatifindonesia.com` (hPanel → *Email*; included with the Business plan).
+1. **Sender mailbox:** `admin@concertinojakarta.agenzkreatifindonesia.com` (hPanel → *Email*; included with the Business plan).
 2. **Supabase → Authentication → Emails → SMTP Settings** → *Enable custom SMTP*:
-   - Sender email: `noreply@agenzkreatifindonesia.com`, sender name: `Concertino Jakarta`
+   - Sender email: `admin@concertinojakarta.agenzkreatifindonesia.com`, sender name: `Concertino Jakarta`
    - Host: `smtp.hostinger.com`, port: `465`
    - Username: the full mailbox address; password: the mailbox password
 3. **Authentication → Rate Limits:** raise *emails per hour* to fit expected sign-ups (e.g. 100).
@@ -35,23 +35,40 @@ Supabase's built-in mailer only delivers to members of your Supabase team and is
    - *Confirm signup* → `confirm-signup.html` (subject: `Confirm your Concertino account`)
    - *Reset password* → `reset-password.html` (subject: `Reset your Concertino password`)
    - *Magic link* → `magic-link.html` (subject: `Your Concertino sign-in link`)
-5. **URL Configuration → Redirect URLs:** make sure `https://concertinojakarta.agenzkreatifindonesia.com/**` is allowed.
+5. **URL Configuration:** Site URL must be `https://concertinojakarta.agenzkreatifindonesia.com` (templates build links from `{{ .SiteURL }}`), and Redirect URLs must allow `https://concertinojakarta.agenzkreatifindonesia.com/**`.
 
 To keep mail out of spam, add SPF, DKIM and DMARC for the sender domain (hPanel → *Email* → *Connect domain* shows the records; they are set automatically when the domain uses Hostinger DNS).
 
+## Database
+
+Migrations live in `supabase/migrations/` and are applied in filename order (Supabase CLI `supabase db push`, or paste each file into the SQL Editor). `supabase/seed.sql` adds a starter event, *The Prelude*, with the demo seat layout.
+
+- `profiles` — one row per user, created by a trigger on sign-up; `role` is `customer`, `admin` or `crew`. Only admins (or the SQL Editor) can change roles.
+- `venues`, `seats` — physical layout per venue.
+- `events`, `ticket_tiers`, `event_seats` — what is on sale, at which price, and each seat's status for that event.
+
+Row Level Security: visitors read published events, tiers and seat status; only admins write. To grant a role:
+
+```sql
+update public.profiles set role = 'admin'  -- or 'crew'
+where id = (select id from auth.users where email = 'person@example.com');
+```
+
 ## Routes
 
-- `/` — homepage
+- `/` — homepage, featuring the next published event
+- `/events/[slug]` — event details and ticket categories
+- `/events/[slug]/seats` — live seat map from the database (checkout not enabled yet)
+- `/seats` — redirects to the next event's seat map
 - `/login`, `/register` — Supabase email + password auth
 - `/forgot-password`, `/reset-password` — password reset by email
 - `/account` — signed-in member area (protected by `src/middleware.ts`)
 - `/auth/confirm` — email verification callback
 - `/auth/signout` — POST to sign out
-- `/seats` — seat-map demo
-- `/admin` — admin quota demo (not authenticated)
-- `/check-in` — check-in demo
+- `/admin` — admins only (quota demo for now)
+- `/check-in` — admins and crew only (scan simulation for now)
 
-**Important:** Accounts are real, but no orders, tickets, payments or check-ins are created yet. Seat locking, Midtrans payment verification and admin/crew roles are still to be built. Do not use this to sell tickets.
+**Important:** Accounts and event data are real, but no orders, tickets, payments or check-ins are created yet. Seat holds, Midtrans payment verification and the admin editor are still to be built. Do not use this to sell tickets.
 
 ## Deploy to Hostinger (Node.js Web App)
 
