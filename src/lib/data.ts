@@ -385,3 +385,73 @@ export function jakartaParts(iso: string | null) {
   const d = new Date(new Date(iso).getTime() + 7 * 60 * 60 * 1000).toISOString();
   return { date: d.slice(0, 10), time: d.slice(11, 16) };
 }
+
+export type DoorStats = {
+  total: number;
+  checkedIn: number;
+  tiers: { name: string; color: string; total: number; checkedIn: number }[];
+  recent: {
+    id: number;
+    result: string;
+    created_at: string;
+    ticket_id: string | null;
+    seat: string | null;
+    guest: string | null;
+    tier: string | null;
+  }[];
+};
+
+// Staff only (RLS): live door numbers for one show.
+export async function getDoorStats(eventId: string): Promise<DoorStats> {
+  const supabase = await createClient();
+  const [{ data: tickets }, { data: log }] = await Promise.all([
+    supabase.from("tickets").select("status, tier:ticket_tiers(name, color, sort_order)").eq("event_id", eventId).neq("status", "void"),
+    supabase
+      .from("check_ins")
+      .select(
+        "id, result, created_at, ticket_id, ticket:tickets(seat:seats(row_label, seat_number), tier:ticket_tiers(name), order:orders(customer_name, customer_email))"
+      )
+      .eq("event_id", eventId)
+      .order("created_at", { ascending: false })
+      .limit(12),
+  ]);
+
+  type T = { status: string; tier: { name: string; color: string; sort_order: number } | null };
+  const byTier = new Map<string, { name: string; color: string; sort: number; total: number; checkedIn: number }>();
+  for (const t of (tickets ?? []) as unknown as T[]) {
+    const key = t.tier?.name ?? "—";
+    const row = byTier.get(key) ?? { name: key, color: t.tier?.color ?? "#999", sort: t.tier?.sort_order ?? 99, total: 0, checkedIn: 0 };
+    row.total += 1;
+    if (t.status === "used") row.checkedIn += 1;
+    byTier.set(key, row);
+  }
+  const tiers = [...byTier.values()].sort((a, b) => a.sort - b.sort).map(({ name, color, total, checkedIn }) => ({ name, color, total, checkedIn }));
+
+  type L = {
+    id: number;
+    result: string;
+    created_at: string;
+    ticket_id: string | null;
+    ticket: {
+      seat: { row_label: string; seat_number: number } | null;
+      tier: { name: string } | null;
+      order: { customer_name: string | null; customer_email: string | null } | null;
+    } | null;
+  };
+  const recent = ((log ?? []) as unknown as L[]).map((l) => ({
+    id: l.id,
+    result: l.result,
+    created_at: l.created_at,
+    ticket_id: l.ticket_id,
+    seat: l.ticket?.seat ? `${l.ticket.seat.row_label}${l.ticket.seat.seat_number}` : null,
+    guest: l.ticket?.order?.customer_name ?? l.ticket?.order?.customer_email ?? null,
+    tier: l.ticket?.tier?.name ?? null,
+  }));
+
+  return {
+    total: tiers.reduce((n, t) => n + t.total, 0),
+    checkedIn: tiers.reduce((n, t) => n + t.checkedIn, 0),
+    tiers,
+    recent,
+  };
+}

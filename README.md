@@ -104,6 +104,17 @@ When an order becomes paid (Midtrans settlement, admin-confirmed transfer, or a 
 - The QR encodes `https://<domain>/scan/<token>`. Admins and crew who open it see whether the ticket is valid, already used or void; anyone else sees a neutral message, and RLS hides ticket data from them even with the token.
 - Tickets are never written directly by clients; check-in (Phase 6) will mark them `used` through a function.
 
+## Door check-in
+
+**/check-in** (admins and crew): pick the show being worked, tap **Start camera** and point at guests' QR codes. Scanning runs in the page with `jsqr`, so it works in any mobile browser including iOS Safari (HTTPS required for camera access); a code can also be pasted. Results show large: **CHECKED IN**, **ALREADY CHECKED IN** (with the first time), **WRONG SHOW**, **TICKET VOID** or **NOT A VALID TICKET**. The side panel shows guests in per category and the latest scans, refreshing every 15 seconds.
+
+- `check_in_ticket(token, event)` locks the ticket row, so two scanners can't admit the same ticket, and refuses tickets for another show without using them up.
+- `undo_check_in(ticket)` (admins only) reverses a mistaken check-in.
+- Every scan is written to `check_ins` (staff-readable audit log).
+- Crew who open a QR with the phone camera land on `/scan/<token>`, which now has a **Check in guest** button.
+
+To give someone door access, set their role to `crew` (see Database).
+
 ## Payments (Midtrans)
 
 Flow: hold seats → **Checkout** creates an order (`create_order`) and keeps the seats locked for 15 minutes → the customer pays on the Midtrans Snap page → Midtrans calls our webhook → the server verifies the signature, re-reads the transaction from Midtrans, checks the amount, and calls `finalize_order`, which marks the seats sold (or releases them on expiry, cancellation or failure). A payment that arrives after its seats were released marks the order `conflict` for a manual refund.
@@ -138,9 +149,9 @@ Without the keys, checkout answers "Payments are not configured yet." Switch to 
 - `/tickets`, `/tickets/[id]` — the user's e-tickets with QR codes
 - `/scan/[token]` — QR target; staff see ticket validity
 - `/admin` — admins only: orders with transfer proofs to confirm or reject, sales and invitation totals, promo & invitation codes, payment settings
-- `/check-in` — admins and crew only (scan simulation for now)
+- `/check-in` — admins and crew: camera QR scanning, live door stats, recent scans
 
-**Important:** Accounts, event data and orders are real. Payments are manual transfers confirmed by an admin until a gateway is approved. Door check-in is still to be built. Do not use this to sell tickets.
+**Important:** Accounts, event data and orders are real. Payments are manual transfers confirmed by an admin until a gateway is approved. Do not use this to sell tickets.
 
 ## Deploy to Hostinger (Node.js Web App)
 

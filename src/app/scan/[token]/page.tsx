@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
+import CheckInButton from "@/components/CheckInButton";
 import { getCurrentRole, getTicketByToken, formatEventDate } from "@/lib/data";
 import { CheckCircle2, XCircle, AlertTriangle, Ticket as TicketIcon } from "lucide-react";
 
@@ -73,7 +74,10 @@ export default async function Scan({ params }: { params: Promise<{ token: string
             <p>This code doesn&apos;t match any Concertino ticket. Send the guest to the ticketing desk.</p>
           )}
         </div>
-        <p className="small muted" style={{ marginTop: 20 }}>One-tap check-in arrives in the next phase.</p>
+        {ticket?.status === "valid" && <CheckInButton token={token} />}
+        <p className="small muted" style={{ marginTop: 20, textAlign: "center" }}>
+          Working the door? Use the <a href="/check-in" style={{ textDecoration: "underline" }}>check-in console</a> to scan guests faster.
+        </p>
       </main>
     </>
   );
