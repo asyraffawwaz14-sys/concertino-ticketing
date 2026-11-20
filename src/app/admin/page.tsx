@@ -3,10 +3,14 @@ import { redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 import OrderReview from "@/components/OrderReview";
 import PaymentSettingsForm from "@/components/PaymentSettingsForm";
+import PromoForm from "@/components/PromoForm";
+import PromoToggle from "@/components/PromoToggle";
+import { PROMO_CATEGORY_LABEL } from "@/lib/seats";
 import {
   getCurrentRole,
   getOrdersForReview,
   getPaymentSettings,
+  getPromoCodesWithUsage,
   effectiveStatus,
   formatRupiah,
   qrisUrl,
@@ -32,12 +36,15 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   if (!role) redirect("/login?next=/admin");
   if (role !== "admin") redirect("/account?denied=admin");
 
-  const tab = (await searchParams).tab === "payments" ? "payments" : "orders";
-  const [orders, settings] = await Promise.all([getOrdersForReview(), getPaymentSettings()]);
+  const requested = (await searchParams).tab;
+  const tab = requested === "payments" || requested === "promos" ? requested : "orders";
+  const [orders, settings, promos] = await Promise.all([getOrdersForReview(), getPaymentSettings(), getPromoCodesWithUsage()]);
   const toReview = orders.filter((o) => effectiveStatus(o) === "pending" && o.proof_uploaded_at).length;
   const paid = orders.filter((o) => o.status === "paid");
   const seatsSold = paid.reduce((n, o) => n + o.order_items.length, 0);
   const revenue = paid.reduce((n, o) => n + o.total, 0);
+  const invites = paid.filter((o) => o.payment_type === "invitation");
+  const inviteSeats = invites.reduce((n, o) => n + o.order_items.length, 0);
 
   return (
     <>
@@ -51,14 +58,88 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <div className="stat">Paid orders<strong>{paid.length}</strong></div>
           <div className="stat">Seats sold<strong>{seatsSold}</strong></div>
           <div className="stat">Revenue<strong style={{ fontSize: 24 }}>{formatRupiah(revenue)}</strong></div>
+          <div className="stat">Invitation seats<strong>{inviteSeats}</strong></div>
         </div>
 
         <nav className="admin-tabs">
           <Link href="/admin" className={tab === "orders" ? "active" : ""}>Orders{toReview ? ` (${toReview})` : ""}</Link>
+          <Link href="/admin?tab=promos" className={tab === "promos" ? "active" : ""}>Promo & invitations</Link>
           <Link href="/admin?tab=payments" className={tab === "payments" ? "active" : ""}>Payment settings</Link>
         </nav>
 
-        {tab === "payments" ? (
+        {tab === "promos" ? (
+          <div style={{ display: "grid", gap: 24 }}>
+            <div className="panel">
+              <h3 className="serif" style={{ fontSize: 24, marginTop: 0 }}>New code</h3>
+              <PromoForm eventId={null} />
+            </div>
+            <div className="panel table-scroll">
+              {promos.length === 0 ? (
+                <p className="muted" style={{ margin: 0 }}>No codes yet.</p>
+              ) : (
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>CODE</th>
+                      <th>FOR</th>
+                      <th>BENEFIT</th>
+                      <th>USED</th>
+                      <th>SEATS</th>
+                      <th>REDEEMED BY</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {promos.map((p) => {
+                      const expired = p.valid_until && new Date(p.valid_until) <= new Date();
+                      return (
+                        <tr key={p.id} style={p.active && !expired ? undefined : { opacity: 0.55 }}>
+                          <td>
+                            <strong style={{ letterSpacing: ".04em" }}>{p.code}</strong>
+                            <br />
+                            <span className="badge closed">{PROMO_CATEGORY_LABEL[p.category]}</span>
+                          </td>
+                          <td>
+                            {p.label}
+                            {p.notes && <div className="small muted">{p.notes}</div>}
+                          </td>
+                          <td>
+                            {p.kind === "free" ? "Free seats" : p.kind === "percent" ? `${p.value}% off` : `${formatRupiah(p.value)} off`}
+                            <div className="small muted">
+                              {p.max_seats_per_order ? `up to ${p.max_seats_per_order} seat${p.max_seats_per_order > 1 ? "s" : ""}` : "any seats"}
+                              {p.valid_until ? ` · until ${when(p.valid_until)}` : ""}
+                            </div>
+                          </td>
+                          <td>
+                            {p.uses}
+                            {p.max_uses ? ` / ${p.max_uses}` : ""}
+                          </td>
+                          <td>
+                            {p.seats}
+                            {p.discountGiven > 0 && <div className="small muted">{formatRupiah(p.discountGiven)} waived</div>}
+                          </td>
+                          <td>
+                            {p.redemptions.length === 0 ? (
+                              <span className="small muted">—</span>
+                            ) : (
+                              p.redemptions.map((r) => (
+                                <div key={r.code} className="small">
+                                  {r.name ?? r.email} · {r.seats}
+                                  {r.status === "pending" && <span className="muted"> (pending)</span>}
+                                </div>
+                              ))
+                            )}
+                          </td>
+                          <td>{expired ? <span className="small muted">Expired</span> : <PromoToggle id={p.id} active={p.active} />}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        ) : tab === "payments" ? (
           settings ? (
             <div className="panel">
               <p className="muted small" style={{ marginTop: 0 }}>
@@ -98,7 +179,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                       <td>
                         <strong>{o.code}</strong>
                         <br />
-                        <span className="small muted">{when(o.created_at)} · {o.payment_method === "manual" ? "Transfer" : "Midtrans"}</span>
+                        <span className="small muted">
+                          {when(o.created_at)} · {o.payment_type === "invitation" ? "Invitation" : o.payment_method === "manual" ? "Transfer" : "Midtrans"}
+                        </span>
                       </td>
                       <td>
                         {o.customer_name ?? "—"}
@@ -111,6 +194,12 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                         <Badge order={o} />
                         {status === "pending" && <div className="small muted">until {when(o.expires_at)}</div>}
                         {o.review_note && <div className="small muted">“{o.review_note}”</div>}
+                        {o.promo_code && (
+                          <div className="small muted">
+                            Code {o.promo_code}
+                            {o.discount > 0 && o.total > 0 ? ` (−${formatRupiah(o.discount)})` : ""}
+                          </div>
+                        )}
                       </td>
                       <td>
                         {o.proofUrl ? (

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Nav from "@/components/Nav";
 import AutoRefresh from "@/components/AutoRefresh";
 import ProofUpload from "@/components/ProofUpload";
+import CancelOrder from "@/components/CancelOrder";
 import {
   getMyOrder,
   getPaymentSettings,
@@ -70,6 +71,12 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
           title: "Complete your transfer",
           body: "Transfer the exact amount below, then upload your proof. Your seats are reserved until the deadline.",
         };
+  }
+  if (status === "paid" && order.payment_type === "invitation") {
+    copy = {
+      title: "You're on the guest list",
+      body: `Your complimentary seats are booked with code ${order.promo_code}. E-tickets with QR codes will appear in your account in the next phase.`,
+    };
   }
   if (status === "failed" && order.review_note) {
     copy = { ...copy, body: `${copy.body} Note from our team: ${order.review_note}` };
@@ -160,6 +167,13 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
                   <td style={{ textAlign: "right" }}>{formatRupiah(i.price)}</td>
                 </tr>
               ))}
+              {order.discount > 0 && (
+                <tr style={{ borderTop: "1px solid #eee3d5", color: "#1f6e47" }}>
+                  <td style={{ padding: "10px 0" }}>Code {order.promo_code}</td>
+                  <td />
+                  <td style={{ textAlign: "right" }}>−{formatRupiah(order.discount)}</td>
+                </tr>
+              )}
               <tr style={{ borderTop: "2px solid #d8c7b3" }}>
                 <td style={{ padding: "12px 0" }}><strong>Total</strong></td>
                 <td />
@@ -168,7 +182,9 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
             </tbody>
           </table>
           {order.payment_type && status === "paid" && (
-            <p className="small muted">Paid with {order.payment_type.replace(/_/g, " ")}</p>
+            <p className="small muted">
+              {order.payment_type === "invitation" ? "Complimentary invitation" : `Paid with ${order.payment_type.replace(/_/g, " ")}`}
+            </p>
           )}
         </section>
 
@@ -178,6 +194,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
               Choose seats again <ArrowUpRight size={18} />
             </Link>
           )}
+          {manual && status === "pending" && !awaitingReview && <CancelOrder orderId={order.id} />}
           <Link className="text-link" href="/account" style={{ color: "#743b42" }}>
             Back to my account
           </Link>

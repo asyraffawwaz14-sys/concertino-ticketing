@@ -2,9 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Clock3, X } from "lucide-react";
+import { Clock3, Tag, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { holdErrorMessage, toSeatCells, type SeatCell, type SeatMapRow } from "@/lib/seats";
+import {
+  holdErrorMessage,
+  promoErrorMessage,
+  toSeatCells,
+  PROMO_CATEGORY_LABEL,
+  type PromoPreview,
+  type SeatCell,
+  type SeatMapRow,
+} from "@/lib/seats";
 import type { Tier } from "@/lib/data";
 
 const REFRESH_MS = 15_000;
@@ -36,11 +44,20 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [promoInput, setPromoInput] = useState("");
+  const [promo, setPromo] = useState<PromoPreview | null>(null);
+  const [promoMessage, setPromoMessage] = useState("");
 
   const tierById = useMemo(() => new Map(tiers.map((t) => [t.id, t])), [tiers]);
   const held = seats.filter((s) => s.mine);
   const heldUntil = held.reduce<string | null>((min, s) => (!min || (s.heldUntil && s.heldUntil < min) ? s.heldUntil : min), null);
   const secondsLeft = useCountdown(heldUntil);
+  const heldKey = held.map((s) => s.id).sort().join(",");
+
+  // A preview is only valid for the exact seats it was computed on.
+  useEffect(() => {
+    setPromo(null);
+  }, [heldKey]);
 
   const refresh = useCallback(async () => {
     const { data, error } = await supabase.rpc("get_seat_map", { p_event_id: eventId });
@@ -111,13 +128,29 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
     setBusy(false);
   }
 
+  async function applyPromo(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const code = promoInput.trim();
+    if (!code) return;
+    setBusy(true);
+    setPromoMessage("");
+    const { data, error } = await supabase.rpc("check_promo", { p_event_id: eventId, p_code: code });
+    if (error) {
+      setPromo(null);
+      setPromoMessage(promoErrorMessage(error.message) ?? "Couldn't check that code. Please try again.");
+    } else {
+      setPromo(data as PromoPreview);
+    }
+    setBusy(false);
+  }
+
   async function checkout() {
     setBusy(true);
     setMessage("");
     const res = await fetch("/api/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ eventId }),
+      body: JSON.stringify({ eventId, promoCode: promo?.code ?? null }),
     });
     const body = (await res.json().catch(() => ({}))) as { url?: string; code?: string; error?: string };
     if (body.url) {
@@ -199,6 +232,45 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
 
       {message && <p className="demo-message" role="alert">{message}</p>}
 
+      {held.length > 0 && (
+        <form className="promo-box" onSubmit={applyPromo}>
+          <label htmlFor="promo" className="small" style={{ fontWeight: 700 }}>
+            <Tag size={14} /> Promo or invitation code
+          </label>
+          <div className="promo-row">
+            <input
+              id="promo"
+              className="field"
+              value={promoInput}
+              onChange={(e) => {
+                setPromoInput(e.target.value.toUpperCase());
+                setPromoMessage("");
+              }}
+              placeholder="e.g. KOL-NAME"
+              autoCapitalize="characters"
+              autoComplete="off"
+              maxLength={32}
+            />
+            {promo ? (
+              <button type="button" className="btn btn-outline" style={{ color: "#743b42" }} onClick={() => { setPromo(null); setPromoInput(""); }}>
+                Remove
+              </button>
+            ) : (
+              <button type="submit" className="btn btn-outline" style={{ color: "#743b42" }} disabled={busy || !promoInput.trim()}>
+                Apply
+              </button>
+            )}
+          </div>
+          {promo && (
+            <p className="promo-applied" role="status">
+              <strong>{promo.code}</strong> · {PROMO_CATEGORY_LABEL[promo.category]} ·{" "}
+              {promo.total === 0 ? "Complimentary seats" : `−Rp${promo.discount.toLocaleString("id-ID")}`}
+            </p>
+          )}
+          {promoMessage && <p className="small" style={{ color: "#a03434", margin: 0 }}>{promoMessage}</p>}
+        </form>
+      )}
+
       <hr style={{ border: 0, borderTop: "1px solid #e8dccb", margin: "25px 0" }} />
 
       <div className="flex" style={{ justifyContent: "space-between" }}>
@@ -208,7 +280,16 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
         </div>
         <div>
           <div className="muted small">Estimated total</div>
-          <strong>Rp{total.toLocaleString("id-ID")}</strong>
+          <strong>
+            {promo && picked.length === 0 ? (
+              <>
+                <s className="muted" style={{ fontWeight: 400, marginRight: 6 }}>Rp{total.toLocaleString("id-ID")}</s>
+                Rp{promo.total.toLocaleString("id-ID")}
+              </>
+            ) : (
+              `Rp${total.toLocaleString("id-ID")}`
+            )}
+          </strong>
         </div>
       </div>
 
@@ -229,7 +310,11 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
           disabled={busy || held.length === 0}
           style={{ color: "#6a2836", ...(held.length === 0 ? { opacity: 0.55, cursor: "not-allowed" } : {}) }}
         >
-          {held.length ? `CHECKOUT · Rp${held.reduce((sum, s) => sum + priceOf(s), 0).toLocaleString("id-ID")}` : "CHECKOUT"}
+          {held.length === 0
+            ? "CHECKOUT"
+            : promo?.total === 0
+              ? "CLAIM INVITATION"
+              : `CHECKOUT · Rp${(promo ? promo.total : held.reduce((sum, s) => sum + priceOf(s), 0)).toLocaleString("id-ID")}`}
         </button>
       </div>
       <p className="muted small">Hold your seats first, then check out. Held seats are reserved for 10 minutes, and until your payment deadline once you check out. Tap a dark seat to release it.</p>

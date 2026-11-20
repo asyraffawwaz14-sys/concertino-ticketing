@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSnapTransaction, paymentsConfigured } from "@/lib/midtrans";
 import { publicOrigin } from "@/lib/origin";
-import { holdErrorMessage } from "@/lib/seats";
+import { holdErrorMessage, promoErrorMessage } from "@/lib/seats";
 
 type Order = {
   id: string;
@@ -12,6 +12,9 @@ type Order = {
   created_at: string;
   payment_url: string | null;
   payment_method: "manual" | "midtrans";
+  status: string;
+  discount: number;
+  promo_code: string | null;
 };
 
 type Item = {
@@ -21,7 +24,7 @@ type Item = {
 };
 
 export async function POST(request: NextRequest) {
-  const { eventId } = (await request.json().catch(() => ({}))) as { eventId?: string };
+  const { eventId, promoCode } = (await request.json().catch(() => ({}))) as { eventId?: string; promoCode?: string | null };
   if (!eventId) {
     return NextResponse.json({ error: "Missing event." }, { status: 400 });
   }
@@ -39,16 +42,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Payments are not configured yet." }, { status: 503 });
   }
 
-  const { data: order, error } = await supabase.rpc("create_order", { p_event_id: eventId }).single<Order>();
+  const { data: order, error } = await supabase
+    .rpc("create_order", { p_event_id: eventId, p_promo_code: promoCode?.trim() || null })
+    .single<Order>();
   if (error || !order) {
-    const message = error?.message.includes("no_held_seats")
+    const raw = error?.message ?? "";
+    const message = raw.includes("no_held_seats")
       ? "Your seat hold has expired. Please choose your seats again."
-      : holdErrorMessage(error?.message ?? "");
+      : promoErrorMessage(raw) ?? holdErrorMessage(raw);
     return NextResponse.json({ error: message }, { status: 409 });
   }
 
-  // Manual transfer: the order page shows the bank details, QRIS and proof upload.
-  if (order.payment_method === "manual") {
+  // Complimentary (invitation) orders are already booked; manual transfers show bank details and proof upload.
+  if (order.status === "paid" || order.payment_method === "manual") {
     return NextResponse.json({ code: order.code, url: `/orders/${order.code}` });
   }
 
@@ -75,12 +81,18 @@ export async function POST(request: NextRequest) {
       createdAt: order.created_at,
       customer: { email: user.email!, name },
       finishUrl: `${origin}/orders/${order.code}`,
-      items: ((items ?? []) as unknown as Item[]).map((i) => ({
-        id: `${i.seat.row_label}${i.seat.seat_number}`,
-        price: i.price,
-        quantity: 1,
-        name: `${event?.title ?? "Concertino"} · ${i.tier.name} ${i.seat.row_label}${i.seat.seat_number}`,
-      })),
+      // Midtrans requires item prices to add up to the total, so a discount is a negative line.
+      items: [
+        ...((items ?? []) as unknown as Item[]).map((i) => ({
+          id: `${i.seat.row_label}${i.seat.seat_number}`,
+          price: i.price,
+          quantity: 1,
+          name: `${event?.title ?? "Concertino"} · ${i.tier.name} ${i.seat.row_label}${i.seat.seat_number}`,
+        })),
+        ...(order.discount > 0
+          ? [{ id: "DISCOUNT", price: -order.discount, quantity: 1, name: `Promo ${order.promo_code ?? ""}`.trim() }]
+          : []),
+      ],
     });
 
     const admin = createAdminClient()!;

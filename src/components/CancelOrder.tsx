@@ -1,0 +1,6 @@
+"use client";
+import {useState} from "react";
+import {useRouter} from "next/navigation";
+import {createClient} from "@/lib/supabase/client";
+// Lets a buyer drop an unpaid transfer order (e.g. to restart checkout with a promo code).
+export default function CancelOrder({orderId}:{orderId:string}){const router=useRouter();const [confirming,setConfirming]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");async function cancel(){setBusy(true);setError("");const {error}=await createClient().rpc("cancel_my_order",{p_order_id:orderId});setBusy(false);if(error){setError("This order can't be cancelled anymore.");return}router.refresh()}return confirming?<div className="flex" style={{gap:10}}><span className="small">Release your seats and cancel this order?</span><button type="button" className="btn" style={{background:"#ba4444",color:"#fff"}} disabled={busy} onClick={cancel}>Yes, cancel</button><button type="button" className="text-button" style={{color:"#743b42",marginLeft:0}} onClick={()=>setConfirming(false)}>Keep order</button>{error&&<span className="small" style={{color:"#a03434"}}>{error}</span>}</div>:<button type="button" className="text-button" style={{color:"#743b42",marginLeft:0}} onClick={()=>setConfirming(true)}>Cancel order</button>}

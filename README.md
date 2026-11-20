@@ -74,6 +74,14 @@ First-time setup: sign in as admin → **/admin → Payment settings** → enter
 
 When Midtrans is approved, add its keys (below) and switch the mode to **Midtrans** in the same screen. Orders already created keep their original method.
 
+## Promo and invitation codes
+
+Admins create codes in **/admin → Promo & invitations**: type (Invitation, KOL, Sponsor, Media, Promo), who it's for, benefit (free seats, % off or Rp off), max uses, seats per use, expiry and notes. Codes are generated as `KOL-XXXXXX`-style strings that are hard to guess.
+
+Buyers enter the code after holding seats and before checkout. `check_promo` previews it against their held seats; `create_order` applies it under a row lock so `max_uses` can't be exceeded. A code that brings the total to Rp0 books the seats immediately (`payment_type = invitation`), with no transfer needed.
+
+Every redemption is an order linked to its code, so the admin table shows uses, seats issued, amount waived and who redeemed each code. Deactivating a code stops new redemptions without touching existing orders. Buyers can cancel an unpaid transfer order (before uploading a proof) to restart checkout with a code.
+
 ## Payments (Midtrans)
 
 Flow: hold seats → **Checkout** creates an order (`create_order`) and keeps the seats locked for 15 minutes → the customer pays on the Midtrans Snap page → Midtrans calls our webhook → the server verifies the signature, re-reads the transaction from Midtrans, checks the amount, and calls `finalize_order`, which marks the seats sold (or releases them on expiry, cancellation or failure). A payment that arrives after its seats were released marks the order `conflict` for a manual refund.
@@ -105,7 +113,7 @@ Without the keys, checkout answers "Payments are not configured yet." Switch to 
 - `/account` — signed-in member area (protected by `src/middleware.ts`)
 - `/auth/confirm` — email verification callback
 - `/auth/signout` — POST to sign out
-- `/admin` — admins only: orders with transfer proofs to confirm or reject, sales totals, payment settings
+- `/admin` — admins only: orders with transfer proofs to confirm or reject, sales and invitation totals, promo & invitation codes, payment settings
 - `/check-in` — admins and crew only (scan simulation for now)
 
 **Important:** Accounts, event data and orders are real. Payments are manual transfers confirmed by an admin until a gateway is approved. E-tickets, check-in and the admin editor are still to be built. Do not use this to sell tickets.

@@ -115,12 +115,15 @@ export type OrderDetail = {
   review_note: string | null;
   customer_email: string | null;
   customer_name: string | null;
+  subtotal: number;
+  discount: number;
+  promo_code: string | null;
   event: { slug: string; title: string; starts_at: string | null } | null;
   order_items: { price: number; seat: { row_label: string; seat_number: number }; tier: { name: string } }[];
 };
 
 const ORDER_FIELDS =
-  "id, code, status, total, expires_at, payment_url, payment_type, paid_at, created_at, payment_method, proof_path, proof_uploaded_at, review_note, customer_email, customer_name, event:events(slug, title, starts_at), order_items(price, seat:seats(row_label, seat_number), tier:ticket_tiers(name))";
+  "id, code, status, total, expires_at, payment_url, payment_type, paid_at, created_at, payment_method, proof_path, proof_uploaded_at, review_note, customer_email, customer_name, subtotal, discount, promo_code, event:events(slug, title, starts_at), order_items(price, seat:seats(row_label, seat_number), tier:ticket_tiers(name))";
 
 // A pending order past its payment window is effectively expired, even before Midtrans tells us.
 export function effectiveStatus(order: Pick<OrderDetail, "status" | "expires_at">): OrderStatus {
@@ -193,4 +196,72 @@ export async function getOrdersForReview(): Promise<(OrderDetail & { proofUrl: s
   const urlByPath = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
 
   return orders.map((o) => ({ ...o, proofUrl: o.proof_path ? urlByPath.get(o.proof_path) ?? null : null }));
+}
+
+export type PromoCode = {
+  id: string;
+  code: string;
+  label: string;
+  category: "invitation" | "kol" | "sponsor" | "media" | "promo";
+  kind: "percent" | "fixed" | "free";
+  value: number;
+  max_uses: number | null;
+  max_seats_per_order: number | null;
+  one_per_user: boolean;
+  valid_until: string | null;
+  active: boolean;
+  notes: string | null;
+  created_at: string;
+};
+
+export type PromoWithUsage = PromoCode & {
+  uses: number;
+  seats: number;
+  discountGiven: number;
+  redemptions: { code: string; name: string | null; email: string | null; seats: string; status: OrderStatus }[];
+};
+
+// Admin only (RLS). Usage counts paid orders plus pending ones still inside their payment window.
+export async function getPromoCodesWithUsage(): Promise<PromoWithUsage[]> {
+  const supabase = await createClient();
+  const [{ data: codes, error }, { data: orders }] = await Promise.all([
+    supabase.from("promo_codes").select("*").order("created_at", { ascending: false }),
+    supabase
+      .from("orders")
+      .select("code, status, expires_at, discount, promo_code_id, customer_name, customer_email, order_items(seat:seats(row_label, seat_number))")
+      .not("promo_code_id", "is", null),
+  ]);
+  if (error) throw error;
+
+  type Row = {
+    code: string;
+    status: OrderStatus;
+    expires_at: string;
+    discount: number;
+    promo_code_id: string;
+    customer_name: string | null;
+    customer_email: string | null;
+    order_items: { seat: { row_label: string; seat_number: number } }[];
+  };
+  const live = ((orders ?? []) as unknown as Row[]).filter((o) => {
+    const s = effectiveStatus(o);
+    return s === "paid" || s === "pending";
+  });
+
+  return (codes as PromoCode[]).map((c) => {
+    const mine = live.filter((o) => o.promo_code_id === c.id);
+    return {
+      ...c,
+      uses: mine.length,
+      seats: mine.reduce((n, o) => n + o.order_items.length, 0),
+      discountGiven: mine.filter((o) => o.status === "paid").reduce((n, o) => n + o.discount, 0),
+      redemptions: mine.map((o) => ({
+        code: o.code,
+        name: o.customer_name,
+        email: o.customer_email,
+        seats: o.order_items.map((i) => `${i.seat.row_label}${i.seat.seat_number}`).join(", "),
+        status: effectiveStatus(o),
+      })),
+    };
+  });
 }

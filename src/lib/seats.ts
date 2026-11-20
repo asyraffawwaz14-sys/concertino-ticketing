@@ -53,3 +53,31 @@ export function holdErrorMessage(message: string) {
   const code = Object.keys(HOLD_ERRORS).find((k) => message.includes(k));
   return code ? HOLD_ERRORS[code] : "Something went wrong. Please try again.";
 }
+
+export type PromoPreview = {
+  code: string;
+  category: "invitation" | "kol" | "sponsor" | "media" | "promo";
+  kind: "percent" | "fixed" | "free";
+  discount: number;
+  subtotal: number;
+  total: number;
+  max_seats: number | null;
+};
+
+export const PROMO_CATEGORY_LABEL: Record<PromoPreview["category"], string> = {
+  invitation: "Invitation",
+  kol: "KOL invitation",
+  sponsor: "Sponsor",
+  media: "Media",
+  promo: "Promo",
+};
+
+export function promoErrorMessage(message: string) {
+  const limit = message.match(/promo_seat_limit:(\d+)/);
+  if (limit) return `This code covers up to ${limit[1]} seat${limit[1] === "1" ? "" : "s"}. Release some seats to use it.`;
+  if (message.includes("promo_invalid")) return "That code isn't valid for this event.";
+  if (message.includes("promo_expired")) return "That code has expired.";
+  if (message.includes("promo_used_up")) return "That code has already been fully used.";
+  if (message.includes("promo_already_used")) return "You've already used this code.";
+  return null;
+}
