@@ -4,11 +4,11 @@
 --   A–J   : left block 11 seats (1–11), right block 9 seats (12–20)
 --   Row J : right block has 5 seats (12–16); the FOH desk takes the last 4 places
 --   => 14 VVIP + (10 × 20 − 4) = 14 + 196 = 210
--- Categories (2 rows each, front to back):
---   VVIP Invitation (VVIP, 14) · VIP – Diamond (A–B, 40) · CAT 1 – Ruby (C–D, 40)
---   CAT 2 – Jamrud (E–F, 40) · CAT 3 – Sapphire (G–H, 40) · CAT 4 – Gold (I–J, 36)
+-- Categories (front to back):
+--   VVIP Invitation (VVIP, 14, invitation only) · Platinum (A–C, 60) · Diamond (D–F, 60) · Gold (G–J, 76)
 -- Both shows start as drafts with time TBA and prices unset (0): create_order refuses zero-total
 -- orders without a code, so nothing can be sold until prices are filled in and published.
+-- A published show refuses new tiers at Rp0 (guard_tier_price), so set its prices in /admin instead.
 -- Safe to re-run.
 
 insert into public.venues (name, city, address, layout)
@@ -50,12 +50,10 @@ insert into public.ticket_tiers (event_id, name, price, color, sort_order, invit
 select e.id, t.name, 0, t.color, t.sort_order, t.invitation_only
 from public.events e
 cross join (values
-  ('VVIP Invitation',  '#8a5cc7', 0, true),
-  ('VIP – Diamond',    '#2a9bb5', 1, false),
-  ('CAT 1 – Ruby',     '#b8264a', 2, false),
-  ('CAT 2 – Jamrud',   '#1f8a5b', 3, false),
-  ('CAT 3 – Sapphire', '#2554a8', 4, false),
-  ('CAT 4 – Gold',     '#c9953d', 5, false)
+  ('VVIP Invitation', '#8a5cc7', 0, true),
+  ('Platinum',        '#3d5a80', 1, false),
+  ('Diamond',         '#2a9bb5', 2, false),
+  ('Gold',            '#c9953d', 3, false)
 ) as t (name, color, sort_order, invitation_only)
 where e.slug in ('december-2026-matinee', 'december-2026-evening')
 on conflict (event_id, name) do nothing;
@@ -67,26 +65,25 @@ select e.id, s.id,
          where event_id = e.id
            and name = case
              when s.row_label = 'VVIP' then 'VVIP Invitation'
-             when s.row_label in ('A', 'B') then 'VIP – Diamond'
-             when s.row_label in ('C', 'D') then 'CAT 1 – Ruby'
-             when s.row_label in ('E', 'F') then 'CAT 2 – Jamrud'
-             when s.row_label in ('G', 'H') then 'CAT 3 – Sapphire'
-             else 'CAT 4 – Gold'
+             when s.row_label in ('A', 'B', 'C') then 'Platinum'
+             when s.row_label in ('D', 'E', 'F') then 'Diamond'
+             else 'Gold'
            end)
 from public.events e
 join public.seats s on s.venue_id = e.venue_id
 where e.slug in ('december-2026-matinee', 'december-2026-evening')
 on conflict (event_id, seat_id) do update
   set tier_id = excluded.tier_id
-  where public.event_seats.status = 'available' and public.event_seats.order_id is null;
+  where public.event_seats.status in ('available', 'blocked') and public.event_seats.order_id is null;
 
--- Drop the earlier single "Regular" tier once no seat uses it.
+-- Drop categories from earlier drafts (Regular, Ruby, Jamrud, …) once no seat uses them.
 delete from public.ticket_tiers t
 using public.events e
 where t.event_id = e.id
   and e.slug in ('december-2026-matinee', 'december-2026-evening')
-  and t.name = 'Regular'
-  and not exists (select 1 from public.event_seats es where es.tier_id = t.id);
+  and t.name not in ('VVIP Invitation', 'Platinum', 'Diamond', 'Gold')
+  and not exists (select 1 from public.event_seats es where es.tier_id = t.id)
+  and not exists (select 1 from public.order_items oi where oi.tier_id = t.id);
 
 -- The Prelude was a placeholder: hide it, keeping its test order and tickets for the record.
 update public.events set status = 'draft' where slug = 'the-prelude';

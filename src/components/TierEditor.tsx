@@ -7,11 +7,52 @@ import type { Tier } from "@/lib/data";
 
 type Stats = Record<string, { total: number; sold: number; held: number; blocked: number }>;
 
-export default function TierEditor({ tiers, stats }: { tiers: Tier[]; stats: Stats }) {
+export default function TierEditor({ eventId, tiers, stats }: { eventId: string; tiers: Tier[]; stats: Stats }) {
   const router = useRouter();
   const [rows, setRows] = useState(tiers);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [draft, setDraft] = useState({ name: "", price: 0, color: "#7a5c99", invitationOnly: false });
+
+  async function addTier(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage(null);
+    const { error } = await createClient()
+      .from("ticket_tiers")
+      .insert({
+        event_id: eventId,
+        name: draft.name.trim(),
+        price: draft.price,
+        color: draft.color,
+        invitation_only: draft.invitationOnly,
+        sort_order: Math.max(0, ...tiers.map((t) => t.sort_order)) + 1,
+      });
+    setBusy(false);
+    if (error) {
+      setMessage({
+        ok: false,
+        text: error.code === "23505" ? "A category with that name already exists." : error.message.includes("unpriced_tiers") ? "Give the new category a price above Rp0 (this show is published)." : "Couldn't add the category.",
+      });
+      return;
+    }
+    setDraft({ name: "", price: 0, color: "#7a5c99", invitationOnly: false });
+    setMessage({ ok: true, text: "Category added. Assign it to rows under Seat layout." });
+    router.refresh();
+  }
+
+  async function removeTier(t: Tier) {
+    if (!window.confirm(`Delete the category "${t.name}"?`)) return;
+    setBusy(true);
+    setMessage(null);
+    const { error } = await createClient().rpc("admin_delete_tier", { p_tier_id: t.id });
+    setBusy(false);
+    if (error) {
+      setMessage({ ok: false, text: error.message.includes("tier_in_use") ? "Move its rows to another category first." : "Couldn't delete the category." });
+      return;
+    }
+    router.refresh();
+  }
 
   const update = (id: string, patch: Partial<Tier>) => setRows((r) => r.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   const dirty = rows.filter((r) => {
@@ -60,6 +101,7 @@ export default function TierEditor({ tiers, stats }: { tiers: Tier[]; stats: Sta
               <th>HELD</th>
               <th>BLOCKED</th>
               <th>LEFT</th>
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -72,20 +114,20 @@ export default function TierEditor({ tiers, stats }: { tiers: Tier[]; stats: Sta
                     {t.invitation_only && <div className="small muted" style={{ marginTop: 4 }}>Invitation only (VVIP codes)</div>}
                   </td>
                   <td>
-                    {t.invitation_only ? (
-                      <span className="small muted">—</span>
-                    ) : (
-                      <input
-                        className="field"
-                        type="number"
-                        min={0}
-                        step={1000}
-                        value={t.price}
-                        onChange={(e) => update(t.id, { price: Math.max(0, Number(e.target.value) || 0) })}
-                        style={{ width: 140 }}
-                      />
+                    <input
+                      className="field"
+                      type="number"
+                      min={0}
+                      step={1000}
+                      value={t.price}
+                      onChange={(e) => update(t.id, { price: Math.max(0, Number(e.target.value) || 0) })}
+                      style={{ width: 140 }}
+                      aria-label={`Price for ${t.name}`}
+                    />
+                    {t.price > 0 && <div className="small muted">Rp{t.price.toLocaleString("id-ID")}</div>}
+                    {t.invitation_only && (
+                      <div className="small muted">Ticket value; guests still need a VVIP code, which waives it.</div>
                     )}
-                    {!t.invitation_only && t.price > 0 && <div className="small muted">Rp{t.price.toLocaleString("id-ID")}</div>}
                   </td>
                   <td>
                     <input type="color" value={t.color} onChange={(e) => update(t.id, { color: e.target.value })} aria-label={`Colour for ${t.name}`} />
@@ -95,6 +137,13 @@ export default function TierEditor({ tiers, stats }: { tiers: Tier[]; stats: Sta
                   <td>{s.held}</td>
                   <td>{s.blocked}</td>
                   <td><strong>{s.total - s.sold - s.held - s.blocked}</strong></td>
+                  <td>
+                    {s.total === 0 && (
+                      <button type="button" className="text-button" style={{ color: "#a03434", marginLeft: 0 }} disabled={busy} onClick={() => removeTier(t)}>
+                        Delete
+                      </button>
+                    )}
+                  </td>
                 </tr>
               );
             })}
@@ -111,6 +160,28 @@ export default function TierEditor({ tiers, stats }: { tiers: Tier[]; stats: Sta
           {message.text}
         </p>
       )}
+
+      <form className="promo-row" style={{ alignItems: "end", borderTop: "1px solid #eee3d5", paddingTop: 16 }} onSubmit={addTier}>
+        <label className="small" style={{ display: "grid", gap: 6, fontWeight: 700, flex: 2, minWidth: 160 }}>
+          New category
+          <input className="field" required value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} placeholder="e.g. Silver" style={{ maxWidth: "none" }} />
+        </label>
+        <label className="small" style={{ display: "grid", gap: 6, fontWeight: 700, flex: 1, minWidth: 120 }}>
+          Price (Rp)
+          <input className="field" type="number" min={0} step={1000} value={draft.price} onChange={(e) => setDraft((d) => ({ ...d, price: Math.max(0, Number(e.target.value) || 0) }))} />
+        </label>
+        <label className="small" style={{ display: "grid", gap: 6, fontWeight: 700 }}>
+          Colour
+          <input type="color" value={draft.color} onChange={(e) => setDraft((d) => ({ ...d, color: e.target.value }))} />
+        </label>
+        <label className="small" style={{ display: "flex", gap: 6, alignItems: "center", paddingBottom: 10 }}>
+          <input type="checkbox" checked={draft.invitationOnly} onChange={(e) => setDraft((d) => ({ ...d, invitationOnly: e.target.checked }))} />
+          Invitation only
+        </label>
+        <button type="submit" className="btn btn-outline" style={{ color: "#743b42" }} disabled={busy || !draft.name.trim()}>
+          Add category
+        </button>
+      </form>
     </div>
   );
 }

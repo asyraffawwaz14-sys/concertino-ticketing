@@ -4,6 +4,7 @@ import Nav from "@/components/Nav";
 import EventForm from "@/components/EventForm";
 import TierEditor from "@/components/TierEditor";
 import AdminSeatGrid from "@/components/AdminSeatGrid";
+import RowLayoutEditor from "@/components/RowLayoutEditor";
 import { getCurrentRole, getEventForAdmin, getSeatMap, getVenues, jakartaParts, formatEventDate } from "@/lib/data";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 
@@ -85,7 +86,19 @@ export default async function AdminEvent({ params }: { params: Promise<{ id: str
 
         <section className="panel" style={{ marginTop: 24 }}>
           <h3 className="serif" style={{ fontSize: 24, marginTop: 0 }}>Categories & prices</h3>
-          <TierEditor tiers={event.ticket_tiers} stats={stats} />
+          {/* Keyed on the tier and seat set so the editors reset after adds, deletes and layout changes. */}
+          <TierEditor key={event.ticket_tiers.map((t) => t.id).join()} eventId={event.id} tiers={event.ticket_tiers} stats={stats} />
+        </section>
+
+        <section className="panel" style={{ marginTop: 24 }}>
+          <h3 className="serif" style={{ fontSize: 24, marginTop: 0 }}>Seat layout</h3>
+          <RowLayoutEditor
+            key={seats.map((s) => `${s.id}:${s.tierId}`).join()}
+            eventId={event.id}
+            venueId={event.venue_id}
+            seats={seats}
+            tiers={event.ticket_tiers}
+          />
         </section>
 
         <section className="panel" style={{ marginTop: 24 }}>
