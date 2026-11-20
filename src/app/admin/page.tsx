@@ -11,6 +11,8 @@ import {
   getOrdersForReview,
   getPaymentSettings,
   getPromoCodesWithUsage,
+  getEventsForStaff,
+  formatEventDate,
   effectiveStatus,
   formatRupiah,
   qrisUrl,
@@ -38,7 +40,12 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
 
   const requested = (await searchParams).tab;
   const tab = requested === "payments" || requested === "promos" ? requested : "orders";
-  const [orders, settings, promos] = await Promise.all([getOrdersForReview(), getPaymentSettings(), getPromoCodesWithUsage()]);
+  const [orders, settings, promos, events] = await Promise.all([
+    getOrdersForReview(),
+    getPaymentSettings(),
+    getPromoCodesWithUsage(),
+    getEventsForStaff(),
+  ]);
   const toReview = orders.filter((o) => effectiveStatus(o) === "pending" && o.proof_uploaded_at).length;
   const paid = orders.filter((o) => o.status === "paid");
   const seatsSold = paid.reduce((n, o) => n + o.order_items.length, 0);
@@ -59,6 +66,16 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <div className="stat">Seats sold<strong>{seatsSold}</strong></div>
           <div className="stat">Revenue<strong style={{ fontSize: 24 }}>{formatRupiah(revenue)}</strong></div>
           <div className="stat">Invitation seats<strong>{inviteSeats}</strong></div>
+        </div>
+
+        <div className="admin-events">
+          {events.map((e) => (
+            <Link key={e.id} href={`/events/${e.slug}/seats`} className="admin-event">
+              <span className={`badge ${e.status === "published" ? "paid" : "closed"}`}>{e.status}</span>
+              <strong>{e.subtitle ?? e.title}</strong>
+              <span className="small muted">{formatEventDate(e.starts_at, e.time_tba)}</span>
+            </Link>
+          ))}
         </div>
 
         <nav className="admin-tabs">
@@ -98,6 +115,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                             <strong style={{ letterSpacing: ".04em" }}>{p.code}</strong>
                             <br />
                             <span className="badge closed">{PROMO_CATEGORY_LABEL[p.category]}</span>
+                            {p.includes_vvip && <span className="badge review" style={{ marginLeft: 4 }}>VVIP</span>}
                           </td>
                           <td>
                             {p.label}

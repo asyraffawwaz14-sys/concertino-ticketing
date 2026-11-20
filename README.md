@@ -41,6 +41,8 @@ To keep mail out of spam, add SPF, DKIM and DMARC for the sender domain (hPanel 
 
 ## Database
 
+Current shows: **Concertino Jakarta: December Concert**, 19 December 2026, matinee and evening, at Shoemaker Auditorium, Cikini (`supabase/events/2026-12-19-shoemaker.sql`). 210 seats each: a 14-seat VVIP row in front (invitation only), then rows A–J with an 11-seat left block and 9-seat right block; the FOH desk takes the last 4 places of row J on the right (196 paid seats). Categories, two rows each: VIP – Diamond (A–B), CAT 1 – Ruby (C–D), CAT 2 – Jamrud (E–F), CAT 3 – Sapphire (G–H), CAT 4 – Gold (I–J). Both are drafts until prices and times are set.
+
 Migrations live in `supabase/migrations/` and are applied in filename order (Supabase CLI `supabase db push`, or paste each file into the SQL Editor). `supabase/seed.sql` adds a starter event, *The Prelude*: rows A–J, 32 seats per row in 4 blocks of 8 (320 seats), A–E Sapphire and F–J Gold.
 
 - `profiles` — one row per user, created by a trigger on sign-up; `role` is `customer`, `admin` or `crew`. Only admins (or the SQL Editor) can change roles.
@@ -54,6 +56,8 @@ Seat holds (Phase 2) go through database functions, never direct table writes:
 - `release_seats(event, seats[] | null)` — releases the caller's holds.
 
 Expired holds count as available immediately and are reclaimed by the next `hold_seats`.
+
+Layout details: `seats.row_order` orders rows (VVIP = 0), `venues.layout.markers` draws non-seat areas like the FOH desk, and `ticket_tiers.invitation_only` seats can only be checked out with a free code that has **Can claim VVIP invitation seats** (`includes_vvip`). A zero-total order without a code is refused (`price_not_set`), so an unpriced show can't give seats away. Drafts are visible to staff for preview (linked from `/admin`) but can't be held.
 
 Row Level Security: visitors read published events, tiers and seat status; only admins write. To grant a role:
 

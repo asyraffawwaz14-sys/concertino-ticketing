@@ -10,7 +10,12 @@ export type Tier = {
   price: number;
   color: string;
   sort_order: number;
+  invitation_only: boolean;
 };
+
+// placement "outside": an area beside the seating (e.g. the FOH desk). The block keeps `seats` empty
+// slots so its seats stay aligned with the rows above, and the label is drawn past the row's end.
+export type VenueMarker = { row: string; section: string; label: string; seats: number; placement?: "inline" | "outside" };
 
 export type EventSummary = {
   id: string;
@@ -20,15 +25,17 @@ export type EventSummary = {
   description: string | null;
   starts_at: string | null;
   doors_open_at: string | null;
+  time_tba: boolean;
+  status: "draft" | "published" | "cancelled";
   max_seats_per_order: number;
-  venue: { name: string; city: string; address: string | null } | null;
+  venue: { name: string; city: string; address: string | null; layout: { markers?: VenueMarker[] } | null } | null;
   ticket_tiers: Tier[];
 };
 
 export type { SeatCell };
 
 const EVENT_FIELDS =
-  "id, slug, title, subtitle, description, starts_at, doors_open_at, max_seats_per_order, venue:venues(name, city, address), ticket_tiers(id, name, price, color, sort_order)";
+  "id, slug, title, subtitle, description, starts_at, doors_open_at, time_tba, status, max_seats_per_order, venue:venues(name, city, address, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)";
 
 function sortTiers(event: EventSummary): EventSummary {
   return { ...event, ticket_tiers: [...event.ticket_tiers].sort((a, b) => a.sort_order - b.sort_order) };
@@ -52,8 +59,7 @@ export async function getEventBySlug(slug: string): Promise<EventSummary | null>
     .from("events")
     .select(EVENT_FIELDS)
     .eq("slug", slug)
-    .neq("status", "draft")
-    .maybeSingle();
+    .maybeSingle(); // RLS hides drafts from everyone but staff, who can preview them
 
   if (error) throw error;
   return data ? sortTiers(data as unknown as EventSummary) : null;
@@ -80,8 +86,15 @@ export async function getCurrentRole(): Promise<Role | null> {
 
 const JAKARTA = "Asia/Jakarta";
 
-export function formatEventDate(iso: string | null) {
+export function formatEventDate(iso: string | null, timeTba = false) {
   if (!iso) return "Date to be announced";
+  if (timeTba) {
+    return (
+      new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: JAKARTA }).format(
+        new Date(iso)
+      ) + " · time to be announced"
+    );
+  }
   return new Intl.DateTimeFormat("en-GB", {
     weekday: "long",
     day: "numeric",
@@ -118,12 +131,12 @@ export type OrderDetail = {
   subtotal: number;
   discount: number;
   promo_code: string | null;
-  event: { slug: string; title: string; starts_at: string | null } | null;
+  event: { slug: string; title: string; subtitle: string | null; starts_at: string | null; time_tba: boolean } | null;
   order_items: { price: number; seat: { row_label: string; seat_number: number }; tier: { name: string } }[];
 };
 
 const ORDER_FIELDS =
-  "id, code, status, total, expires_at, payment_url, payment_type, paid_at, created_at, payment_method, proof_path, proof_uploaded_at, review_note, customer_email, customer_name, subtotal, discount, promo_code, event:events(slug, title, starts_at), order_items(price, seat:seats(row_label, seat_number), tier:ticket_tiers(name))";
+  "id, code, status, total, expires_at, payment_url, payment_type, paid_at, created_at, payment_method, proof_path, proof_uploaded_at, review_note, customer_email, customer_name, subtotal, discount, promo_code, event:events(slug, title, subtitle, starts_at, time_tba), order_items(price, seat:seats(row_label, seat_number), tier:ticket_tiers(name))";
 
 // A pending order past its payment window is effectively expired, even before Midtrans tells us.
 export function effectiveStatus(order: Pick<OrderDetail, "status" | "expires_at">): OrderStatus {
@@ -211,6 +224,7 @@ export type PromoCode = {
   valid_until: string | null;
   active: boolean;
   notes: string | null;
+  includes_vvip: boolean;
   created_at: string;
 };
 
@@ -275,13 +289,13 @@ export type Ticket = {
   checked_in_at: string | null;
   created_at: string;
   order: { code: string; customer_name: string | null; customer_email: string | null; payment_type: string | null } | null;
-  event: { slug: string; title: string; starts_at: string | null; venue: { name: string; city: string } | null } | null;
+  event: { slug: string; title: string; subtitle: string | null; starts_at: string | null; time_tba: boolean; venue: { name: string; city: string } | null } | null;
   seat: { section: string; row_label: string; seat_number: number } | null;
   tier: { name: string; color: string } | null;
 };
 
 const TICKET_FIELDS =
-  "id, token, status, checked_in_at, created_at, order:orders(code, customer_name, customer_email, payment_type), event:events(slug, title, starts_at, venue:venues(name, city)), seat:seats(section, row_label, seat_number), tier:ticket_tiers(name, color)";
+  "id, token, status, checked_in_at, created_at, order:orders(code, customer_name, customer_email, payment_type), event:events(slug, title, subtitle, starts_at, time_tba, venue:venues(name, city)), seat:seats(section, row_label, seat_number), tier:ticket_tiers(name, color)";
 
 const bySeat = (a: Ticket, b: Ticket) =>
   (a.seat?.row_label ?? "").localeCompare(b.seat?.row_label ?? "") || (a.seat?.seat_number ?? 0) - (b.seat?.seat_number ?? 0);
@@ -314,4 +328,16 @@ export async function getTicketByToken(token: string): Promise<Ticket | null> {
   const supabase = await createClient();
   const { data } = await supabase.from("tickets").select(TICKET_FIELDS).eq("token", token).maybeSingle();
   return data as unknown as Ticket | null;
+}
+
+export type EventAdminRow = { id: string; slug: string; title: string; subtitle: string | null; status: string; starts_at: string | null; time_tba: boolean };
+
+// Staff see drafts through RLS; used by the admin event list.
+export async function getEventsForStaff(): Promise<EventAdminRow[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("events")
+    .select("id, slug, title, subtitle, status, starts_at, time_tba")
+    .order("starts_at", { ascending: true, nullsFirst: false });
+  return (data ?? []) as EventAdminRow[];
 }

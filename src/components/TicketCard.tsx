@@ -22,7 +22,8 @@ export default async function TicketCard({ ticket, origin, compact }: { ticket: 
       <div className="ticket-main">
         <div className="ticket-brand">CONCERTINO<small>JAKARTA</small></div>
         <h3>{ticket.event?.title}</h3>
-        <p className="ticket-meta">{formatEventDate(ticket.event?.starts_at ?? null)}</p>
+        {ticket.event?.subtitle && <p className="ticket-show">{ticket.event.subtitle}</p>}
+        <p className="ticket-meta">{formatEventDate(ticket.event?.starts_at ?? null, ticket.event?.time_tba)}</p>
         <p className="ticket-meta">
           {ticket.event?.venue ? `${ticket.event.venue.name}, ${ticket.event.venue.city}` : "Venue to be announced"}
         </p>

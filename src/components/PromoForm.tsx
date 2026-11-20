@@ -30,6 +30,7 @@ export default function PromoForm({ eventId }: { eventId: string | null }) {
   const [maxSeats, setMaxSeats] = useState<number | "">(2);
   const [validUntil, setValidUntil] = useState("");
   const [onePerUser, setOnePerUser] = useState(true);
+  const [includesVvip, setIncludesVvip] = useState(false);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -69,6 +70,7 @@ export default function PromoForm({ eventId }: { eventId: string | null }) {
       max_uses: maxUses === "" ? null : maxUses,
       max_seats_per_order: maxSeats === "" ? null : maxSeats,
       one_per_user: onePerUser,
+      includes_vvip: kind === "free" && includesVvip,
       valid_until: validUntil ? new Date(`${validUntil}T23:59:59+07:00`).toISOString() : null,
       notes: notes.trim() || null,
       created_by: user?.id ?? null,
@@ -152,6 +154,12 @@ export default function PromoForm({ eventId }: { eventId: string | null }) {
         <input type="checkbox" checked={onePerUser} onChange={(e) => setOnePerUser(e.target.checked)} />
         One use per account
       </label>
+      {kind === "free" && (
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 400 }}>
+          <input type="checkbox" checked={includesVvip} onChange={(e) => setIncludesVvip(e.target.checked)} />
+          Can claim VVIP invitation seats
+        </label>
+      )}
       <label>
         Internal notes (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Instagram collab, contact via WhatsApp" />

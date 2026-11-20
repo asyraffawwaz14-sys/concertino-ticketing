@@ -54,7 +54,7 @@ export default async function Scan({ params }: { params: Promise<{ token: string
               </p>
               <p>{ticket.order?.customer_name ?? ticket.order?.customer_email}</p>
               <p className="small muted">
-                {ticket.event?.title} · {formatEventDate(ticket.event?.starts_at ?? null)}
+                <strong>{ticket.event?.subtitle ?? ticket.event?.title}</strong> · {formatEventDate(ticket.event?.starts_at ?? null, ticket.event?.time_tba)}
                 <br />
                 Order {ticket.order?.code}
                 {ticket.order?.payment_type === "invitation" ? " · Invitation" : ""}

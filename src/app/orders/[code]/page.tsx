@@ -157,7 +157,10 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
 
         <section className="account-box" style={{ marginTop: 40, minHeight: 0 }}>
           <h2 style={{ marginTop: 0 }}>{order.event?.title}</h2>
-          <p>{formatEventDate(order.event?.starts_at ?? null)}</p>
+          <p>
+            {order.event?.subtitle ? `${order.event.subtitle} · ` : ""}
+            {formatEventDate(order.event?.starts_at ?? null, order.event?.time_tba)}
+          </p>
           <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 20, fontSize: 14 }}>
             <tbody>
               {items.map((i) => (

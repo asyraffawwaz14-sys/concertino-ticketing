@@ -6,6 +6,7 @@ export type SeatCell = {
   id: string;
   section: string;
   row: string;
+  rowOrder: number;
   number: number;
   status: SeatStatus;
   tierId: string;
@@ -18,6 +19,7 @@ export type SeatMapRow = {
   seat_id: string;
   section: string;
   row_label: string;
+  row_order: number;
   seat_number: number;
   tier_id: string;
   status: SeatStatus;
@@ -31,13 +33,14 @@ export function toSeatCells(rows: SeatMapRow[]): SeatCell[] {
       id: r.seat_id,
       section: r.section,
       row: r.row_label,
+      rowOrder: r.row_order ?? 0,
       number: r.seat_number,
       status: r.status,
       tierId: r.tier_id,
       mine: r.mine,
       heldUntil: r.held_until,
     }))
-    .sort((a, b) => a.row.localeCompare(b.row) || a.number - b.number);
+    .sort((a, b) => a.rowOrder - b.rowOrder || a.row.localeCompare(b.row) || a.number - b.number);
 }
 
 const HOLD_ERRORS: Record<string, string> = {
@@ -46,6 +49,8 @@ const HOLD_ERRORS: Record<string, string> = {
   too_many_seats: "You've reached the seat limit for this event.",
   event_not_on_sale: "Tickets for this event are not on sale.",
   no_seats: "Choose at least one seat.",
+  invitation_required: "VVIP seats are by invitation only. Enter your VVIP invitation code before checkout.",
+  price_not_set: "Tickets for this show aren't on sale yet.",
   checkout_in_progress: "You have a payment in progress for this event. Finish or let it expire before changing seats.",
 };
 
@@ -79,5 +84,6 @@ export function promoErrorMessage(message: string) {
   if (message.includes("promo_expired")) return "That code has expired.";
   if (message.includes("promo_used_up")) return "That code has already been fully used.";
   if (message.includes("promo_already_used")) return "You've already used this code.";
+  if (message.includes("promo_not_for_vvip")) return "This code can't be used for VVIP seats. Release the VVIP seats or use a VVIP invitation code.";
   return null;
 }

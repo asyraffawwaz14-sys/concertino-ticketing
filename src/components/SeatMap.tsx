@@ -13,7 +13,7 @@ import {
   type SeatCell,
   type SeatMapRow,
 } from "@/lib/seats";
-import type { Tier } from "@/lib/data";
+import type { Tier, VenueMarker } from "@/lib/data";
 
 const REFRESH_MS = 15_000;
 
@@ -24,7 +24,13 @@ type Props = {
   tiers: Tier[];
   maxSeats: number;
   signedIn: boolean;
+  markers?: VenueMarker[];
 };
+
+const markerTitle = (label: string) => (label === "FOH" ? "Front of house (sound & lighting desk)" : label);
+
+const SEAT_PX = 28;
+const SEAT_GAP_PX = 4;
 
 function useCountdown(until: string | null) {
   const [now, setNow] = useState(() => Date.now());
@@ -37,7 +43,7 @@ function useCountdown(until: string | null) {
   return Math.max(0, Math.floor((new Date(until).getTime() - now) / 1000));
 }
 
-export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, signedIn }: Props) {
+export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, signedIn, markers = [] }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [seats, setSeats] = useState(initialSeats);
@@ -173,13 +179,13 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
     <div className="panel">
       <p className="seatmap-hint muted small">Swipe sideways to see every block →</p>
       <div className="seatmap-scroll">
-        <div className="seatmap">
+        <div className={`seatmap ${markers.some((m) => m.placement === "outside") ? "has-outside" : ""}`}>
           <div className="stage">STAGE</div>
           {rows.map(({ row, blocks }) => (
             <div key={row} className="seat-row">
               <strong className="row-label">{row}</strong>
               {blocks.map((cells) => (
-                <div key={cells[0].section} className="seat-block">
+                <div key={cells[0].section} className={`seat-block ${cells[0].section === "VVIP" ? "seat-block-vvip" : ""}`}>
                   {cells.map((s) => {
                     const tier = tierById.get(s.tierId);
                     const taken = s.status !== "available" && !s.mine;
@@ -199,9 +205,34 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
                       </button>
                     );
                   })}
+                  {markers
+                    .filter((m) => m.row === row && m.section === cells[0].section)
+                    .map((m) =>
+                      m.placement === "outside" ? (
+                        <div key={m.label} aria-hidden style={{ width: m.seats * SEAT_PX + (m.seats - 1) * SEAT_GAP_PX }} />
+                      ) : (
+                        <div
+                          key={m.label}
+                          className="seat-marker"
+                          style={{ width: m.seats * SEAT_PX + (m.seats - 1) * SEAT_GAP_PX }}
+                          title={markerTitle(m.label)}
+                        >
+                          {m.label}
+                        </div>
+                      )
+                    )}
                 </div>
               ))}
-              <strong className="row-label">{row}</strong>
+              <strong className="row-label row-label-end">
+                {row}
+                {markers
+                  .filter((m) => m.row === row && m.placement === "outside")
+                  .map((m) => (
+                    <span key={m.label} className="seat-marker seat-marker-outside" title={markerTitle(m.label)}>
+                      {m.label}
+                    </span>
+                  ))}
+              </strong>
             </div>
           ))}
         </div>
@@ -211,7 +242,7 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
         {tiers.map((t) => (
           <span key={t.id}>
             <i className="dot" style={{ background: t.color }} />
-            {t.name} · Rp{t.price.toLocaleString("id-ID")}
+            {t.name} · {t.invitation_only ? "Invitation only" : t.price > 0 ? `Rp${t.price.toLocaleString("id-ID")}` : "Price to be announced"}
           </span>
         ))}
         <span><i className="dot" style={{ background: "#2c1821" }} />Held by you</span>
