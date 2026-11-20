@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Upload } from "lucide-react";
+import { FileImage, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -16,7 +16,10 @@ export default function ProofUpload({ orderId, replace }: { orderId: string; rep
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!file) return;
+    if (!file) {
+      setMessage("Choose your transfer screenshot or PDF first.");
+      return;
+    }
     if (!ACCEPT.includes(file.type)) {
       setMessage("Please upload a PNG, JPG, WEBP or PDF.");
       return;
@@ -61,22 +64,35 @@ export default function ProofUpload({ orderId, replace }: { orderId: string; rep
       return;
     }
 
+    setBusy(false);
+    setFile(null);
+    setMessage("Proof sent. We'll confirm your payment shortly.");
     router.refresh();
   }
 
   return (
     <form onSubmit={submit} className="proof-upload">
-      <label htmlFor="proof" className="small" style={{ fontWeight: 700 }}>
-        {replace ? "Upload a different proof" : "Upload your transfer proof"}
+      <span className="small" style={{ fontWeight: 700 }}>
+        {replace ? "Upload a different proof" : "1. Choose your transfer screenshot or PDF"}
+      </span>
+      {/* The native file input is visually hidden; the label acts as a large, obvious button. */}
+      <label htmlFor="proof" className={`file-pick ${file ? "chosen" : ""}`}>
+        <FileImage size={18} />
+        <span>{file ? file.name : "Choose file"}</span>
+        {file && <span className="small muted">{(file.size / 1024 / 1024).toFixed(1)} MB · tap to change</span>}
       </label>
       <input
         id="proof"
         type="file"
+        className="visually-hidden"
         accept={ACCEPT.join(",")}
-        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-        required
+        onChange={(e) => {
+          setFile(e.target.files?.[0] ?? null);
+          setMessage("");
+        }}
       />
-      <button type="submit" className="premium-button" disabled={busy || !file}>
+      {!replace && <span className="small" style={{ fontWeight: 700 }}>2. Send it to us</span>}
+      <button type="submit" className="premium-button" disabled={busy}>
         {busy ? "Uploading…" : "Send proof"} <Upload size={16} />
       </button>
       {message && <p className="demo-message" role="alert">{message}</p>}
