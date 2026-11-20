@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 import OrderReview from "@/components/OrderReview";
+import OrderActions from "@/components/OrderActions";
 import PaymentSettingsForm from "@/components/PaymentSettingsForm";
 import PromoForm from "@/components/PromoForm";
 import PromoToggle from "@/components/PromoToggle";
@@ -240,7 +241,12 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                           <span className="small muted">—</span>
                         )}
                       </td>
-                      <td>{status === "pending" && o.payment_method === "manual" && <OrderReview orderId={o.id} code={o.code} />}</td>
+                      <td>
+                        <div style={{ display: "grid", gap: 10 }}>
+                          {status === "pending" && o.payment_method === "manual" && <OrderReview orderId={o.id} code={o.code} />}
+                          <OrderActions orderId={o.id} code={o.code} canCancel={status === "paid" || status === "conflict"} />
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
