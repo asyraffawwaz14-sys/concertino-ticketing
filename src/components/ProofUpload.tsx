@@ -53,20 +53,22 @@ export default function ProofUpload({ orderId, replace }: { orderId: string; rep
       return;
     }
 
-    const { error } = await supabase.rpc("submit_payment_proof", { p_order_id: orderId, p_path: path });
-    if (error) {
-      setMessage(
-        error.message.includes("order_not_payable")
-          ? "This order can no longer be paid. Please choose your seats again."
-          : "We couldn't save your proof. Please try again."
-      );
+    // The server records the proof and sends the "we're verifying" emails.
+    const res = await fetch(`/api/orders/${orderId}/proof`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path }),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      setMessage(body.error ?? "We couldn't save your proof. Please try again.");
       setBusy(false);
       return;
     }
 
     setBusy(false);
     setFile(null);
-    setMessage("Proof sent. We'll confirm your payment shortly.");
+    setMessage("Proof sent. We've emailed you a confirmation and will verify your payment shortly.");
     router.refresh();
   }
 

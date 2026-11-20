@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 
 export default function OrderReview({ orderId, code }: { orderId: string; code: string }) {
   const router = useRouter();
@@ -15,17 +14,19 @@ export default function OrderReview({ orderId, code }: { orderId: string; code: 
   async function review(approve: boolean) {
     setBusy(true);
     setMessage("");
-    const supabase = createClient();
-    const { data, error } = await supabase.rpc("review_order", {
-      p_order_id: orderId,
-      p_approve: approve,
-      p_note: approve ? null : note,
+    // The server route reviews the order and emails the buyer (e-tickets or rejection).
+    const res = await fetch(`/api/admin/orders/${orderId}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ approve, note }),
     });
-    if (error) {
-      setMessage(error.message.includes("not_admin") ? "Admins only." : "Couldn't update this order.");
+    const body = (await res.json().catch(() => ({}))) as { status?: string; error?: string };
+    if (!res.ok) {
+      setMessage(body.error ?? "Couldn't update this order.");
       setBusy(false);
       return;
     }
+    const data = body.status;
     if (approve && data === "conflict") {
       setMessage(`${code}: a seat was no longer available. Order marked for refund.`);
     }

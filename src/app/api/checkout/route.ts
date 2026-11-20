@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createSnapTransaction, paymentsConfigured } from "@/lib/midtrans";
 import { publicOrigin } from "@/lib/origin";
 import { holdErrorMessage, promoErrorMessage } from "@/lib/seats";
+import { notifyTickets } from "@/lib/notify";
 
 type Order = {
   id: string;
@@ -53,8 +54,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: message }, { status: 409 });
   }
 
-  // Complimentary (invitation) orders are already booked; manual transfers show bank details and proof upload.
-  if (order.status === "paid" || order.payment_method === "manual") {
+  // Complimentary (invitation) orders are already booked: email the e-tickets right away.
+  if (order.status === "paid") {
+    await notifyTickets(supabase, order.id, publicOrigin(request));
+    return NextResponse.json({ code: order.code, url: `/orders/${order.code}` });
+  }
+
+  // Manual transfer: the order page shows the bank details, QRIS and proof upload.
+  if (order.payment_method === "manual") {
     return NextResponse.json({ code: order.code, url: `/orders/${order.code}` });
   }
 

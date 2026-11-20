@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { notifyTickets } from "@/lib/notify";
+import { publicOrigin } from "@/lib/origin";
 import {
   getTransactionStatus,
   paymentsConfigured,
@@ -37,7 +39,7 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient()!;
 
-  const { data: order } = await admin.from("orders").select("total").eq("code", body.order_id).maybeSingle();
+  const { data: order } = await admin.from("orders").select("id, total").eq("code", body.order_id).maybeSingle();
   if (!order) {
     // Not ours (e.g. a Midtrans dashboard test). Acknowledge so Midtrans stops retrying.
     return NextResponse.json({ ok: true, ignored: "unknown order" });
@@ -58,5 +60,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "finalize failed" }, { status: 500 });
   }
 
+  if (result === "paid") await notifyTickets(admin, order.id, publicOrigin(request));
   return NextResponse.json({ ok: true, status: result });
 }

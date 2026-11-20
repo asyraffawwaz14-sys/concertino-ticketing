@@ -112,6 +112,21 @@ When an order becomes paid (Midtrans settlement, admin-confirmed transfer, or a 
 
 To give someone door access, add them as **Crew** in **/admin → Team**.
 
+## Emails to buyers
+
+Sent from the server through Hostinger SMTP (`src/lib/mailer.ts`, templates in `src/lib/emails.ts`):
+
+| When | To | Email |
+| --- | --- | --- |
+| Buyer uploads a transfer proof | Buyer | Proof received, payment awaiting admin verification, seats reserved |
+| (same) | Admin (`ADMIN_NOTIFY_EMAIL`) | New transfer to verify, link to /admin |
+| Admin confirms, Midtrans settles, or an invitation is claimed | Buyer | E-tickets: one inline QR per seat plus a link to /tickets |
+| Admin rejects | Buyer | Payment not verified, with the admin's note |
+
+`order_emails` records each kind once per order (`claim_order_email` / `release_order_email`), so retries and double clicks never send duplicates, and a failed send can be retried. Proof uploads and admin reviews go through `/api/orders/[id]/proof` and `/api/admin/orders/[id]/review` so the server can send mail after the database change.
+
+Setup: add `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` and optionally `ADMIN_NOTIFY_EMAIL` to `.env.local` and Hostinger's environment variables (see `.env.example`). Without `SMTP_PASS` the site works normally and emails are skipped.
+
 ## Payments (Midtrans)
 
 Flow: hold seats → **Checkout** creates an order (`create_order`) and keeps the seats locked for 15 minutes → the customer pays on the Midtrans Snap page → Midtrans calls our webhook → the server verifies the signature, re-reads the transaction from Midtrans, checks the amount, and calls `finalize_order`, which marks the seats sold (or releases them on expiry, cancellation or failure). A payment that arrives after its seats were released marks the order `conflict` for a manual refund.
