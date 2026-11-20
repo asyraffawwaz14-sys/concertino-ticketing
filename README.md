@@ -78,6 +78,16 @@ First-time setup: sign in as admin → **/admin → Payment settings** → enter
 
 When Midtrans is approved, add its keys (below) and switch the mode to **Midtrans** in the same screen. Orders already created keep their original method.
 
+## Managing events (admin)
+
+**/admin** lists every event (drafts included); click one to open **/admin/events/[id]**:
+
+- **Details & publishing**: title, subtitle, description, date, start and door times (WIB) or *time to be announced*, venue, max seats per buyer, and **Save & publish / Unpublish / Cancel show**.
+- **Categories & prices**: rename, price and recolour each category, with live counts of sold, held, blocked and remaining seats.
+- **Block seats**: pick seats on the map and block them (crew, cameras, broken seats) or release them. Held, in-checkout and sold seats can't be blocked.
+
+Database guards: an event can't be published while a paid category is priced at Rp0 (`unpriced_tiers`), and a published event's paid prices can't be set to Rp0. Blocking goes through `admin_block_seats` (admins only). Price changes apply to new orders; existing orders keep the price they were created with.
+
 ## Promo and invitation codes
 
 Admins create codes in **/admin → Promo & invitations**: type (Invitation, KOL, Sponsor, Media, Promo), who it's for, benefit (free seats, % off or Rp off), max uses, seats per use, expiry and notes. Codes are generated as `KOL-XXXXXX`-style strings that are hard to guess.
@@ -130,7 +140,7 @@ Without the keys, checkout answers "Payments are not configured yet." Switch to 
 - `/admin` — admins only: orders with transfer proofs to confirm or reject, sales and invitation totals, promo & invitation codes, payment settings
 - `/check-in` — admins and crew only (scan simulation for now)
 
-**Important:** Accounts, event data and orders are real. Payments are manual transfers confirmed by an admin until a gateway is approved. Door check-in and the event editor are still to be built. Do not use this to sell tickets.
+**Important:** Accounts, event data and orders are real. Payments are manual transfers confirmed by an admin until a gateway is approved. Door check-in is still to be built. Do not use this to sell tickets.
 
 ## Deploy to Hostinger (Node.js Web App)
 

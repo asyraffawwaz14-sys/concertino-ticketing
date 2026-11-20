@@ -70,10 +70,11 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
 
         <div className="admin-events">
           {events.map((e) => (
-            <Link key={e.id} href={`/events/${e.slug}/seats`} className="admin-event">
+            <Link key={e.id} href={`/admin/events/${e.id}`} className="admin-event">
               <span className={`badge ${e.status === "published" ? "paid" : "closed"}`}>{e.status}</span>
               <strong>{e.subtitle ?? e.title}</strong>
               <span className="small muted">{formatEventDate(e.starts_at, e.time_tba)}</span>
+              <span className="small" style={{ color: "#743b42", textDecoration: "underline" }}>Edit event →</span>
             </Link>
           ))}
         </div>

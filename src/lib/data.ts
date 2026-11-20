@@ -341,3 +341,47 @@ export async function getEventsForStaff(): Promise<EventAdminRow[]> {
     .order("starts_at", { ascending: true, nullsFirst: false });
   return (data ?? []) as EventAdminRow[];
 }
+
+export type EventForAdmin = {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  description: string | null;
+  status: "draft" | "published" | "cancelled";
+  starts_at: string | null;
+  doors_open_at: string | null;
+  time_tba: boolean;
+  max_seats_per_order: number;
+  venue_id: string | null;
+  venue: { name: string; city: string; layout: { markers?: VenueMarker[] } | null } | null;
+  ticket_tiers: Tier[];
+};
+
+// Admin only (RLS lets staff read drafts).
+export async function getEventForAdmin(id: string): Promise<EventForAdmin | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("events")
+    .select(
+      "id, slug, title, subtitle, description, status, starts_at, doors_open_at, time_tba, max_seats_per_order, venue_id, venue:venues(name, city, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)"
+    )
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) return null;
+  const event = data as unknown as EventForAdmin;
+  return { ...event, ticket_tiers: [...event.ticket_tiers].sort((a, b) => a.sort_order - b.sort_order) };
+}
+
+export async function getVenues(): Promise<{ id: string; name: string; city: string }[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("venues").select("id, name, city").order("name");
+  return data ?? [];
+}
+
+// Wall-clock date and time in Jakarta for form inputs ("2026-12-19", "19:30").
+export function jakartaParts(iso: string | null) {
+  if (!iso) return { date: "", time: "" };
+  const d = new Date(new Date(iso).getTime() + 7 * 60 * 60 * 1000).toISOString();
+  return { date: d.slice(0, 10), time: d.slice(11, 16) };
+}
