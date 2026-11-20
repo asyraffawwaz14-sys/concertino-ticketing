@@ -46,6 +46,7 @@ const HOLD_ERRORS: Record<string, string> = {
   too_many_seats: "You've reached the seat limit for this event.",
   event_not_on_sale: "Tickets for this event are not on sale.",
   no_seats: "Choose at least one seat.",
+  checkout_in_progress: "You have a payment in progress for this event. Finish or let it expire before changing seats.",
 };
 
 export function holdErrorMessage(message: string) {

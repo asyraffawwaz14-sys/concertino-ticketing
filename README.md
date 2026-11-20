@@ -62,21 +62,53 @@ update public.profiles set role = 'admin'  -- or 'crew'
 where id = (select id from auth.users where email = 'person@example.com');
 ```
 
+## Payments: manual transfer (current default)
+
+While the payment gateways are under review, orders are paid by bank transfer or QRIS and confirmed by an admin. The mode lives in `payment_settings` and is switched in **/admin → Payment settings**.
+
+1. Buyer holds seats → **Checkout** creates the order and locks the seats for the configured window (default 60 minutes).
+2. The order page shows the amount, bank account, QRIS and the order code to use as the transfer note. The buyer uploads a proof (private `payment-proofs` bucket); seats then stay locked for 48 hours.
+3. Admin opens **/admin**, views the proof and clicks **Confirm paid** (seats become sold) or **Reject** with a note (seats are released).
+
+First-time setup: sign in as admin → **/admin → Payment settings** → enter bank, account number, account holder and upload the QRIS image → Save.
+
+When Midtrans is approved, add its keys (below) and switch the mode to **Midtrans** in the same screen. Orders already created keep their original method.
+
+## Payments (Midtrans)
+
+Flow: hold seats → **Checkout** creates an order (`create_order`) and keeps the seats locked for 15 minutes → the customer pays on the Midtrans Snap page → Midtrans calls our webhook → the server verifies the signature, re-reads the transaction from Midtrans, checks the amount, and calls `finalize_order`, which marks the seats sold (or releases them on expiry, cancellation or failure). A payment that arrives after its seats were released marks the order `conflict` for a manual refund.
+
+Setup (start with **Sandbox**):
+
+1. Midtrans Dashboard (sandbox) → *Settings → Access Keys*: copy the **Server Key**.
+2. Supabase → *Project Settings → API Keys*: copy the **service_role / secret** key.
+3. Put both in `.env.local` **and** in Hostinger's environment variables, then redeploy:
+   - `MIDTRANS_SERVER_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `MIDTRANS_IS_PRODUCTION=false`
+4. Midtrans Dashboard → *Settings → Payment → Notification URL*: `https://concertinojakarta.agenzkreatifindonesia.com/api/midtrans/notification`
+5. Test with the [Midtrans sandbox simulator](https://simulator.sandbox.midtrans.com/) (e.g. QRIS or a virtual account).
+
+Without the keys, checkout answers "Payments are not configured yet." Switch to production only after Midtrans approves the merchant account: use the production Server Key and set `MIDTRANS_IS_PRODUCTION=true`.
+
 ## Routes
 
 - `/` — homepage, featuring the next published event
 - `/events/[slug]` — event details and ticket categories
-- `/events/[slug]/seats` — live seat map; signed-in users hold up to 6 seats for 10 minutes (checkout not enabled yet)
+- `/events/[slug]/seats` — live seat map; signed-in users hold up to 6 seats for 10 minutes, then check out
+- `/orders/[code]` — order status (owner only): Midtrans link, or bank/QRIS details and proof upload for manual transfer
+- `/api/checkout` — creates the order and Midtrans payment page
+- `/api/midtrans/notification` — Midtrans webhook
 - `/seats` — redirects to the next event's seat map
 - `/login`, `/register` — Supabase email + password auth
 - `/forgot-password`, `/reset-password` — password reset by email
 - `/account` — signed-in member area (protected by `src/middleware.ts`)
 - `/auth/confirm` — email verification callback
 - `/auth/signout` — POST to sign out
-- `/admin` — admins only (quota demo for now)
+- `/admin` — admins only: orders with transfer proofs to confirm or reject, sales totals, payment settings
 - `/check-in` — admins and crew only (scan simulation for now)
 
-**Important:** Accounts and event data are real, but no orders, tickets, payments or check-ins are created yet. Midtrans checkout, e-tickets and the admin editor are still to be built. Do not use this to sell tickets.
+**Important:** Accounts, event data and orders are real. Payments are manual transfers confirmed by an admin until a gateway is approved. E-tickets, check-in and the admin editor are still to be built. Do not use this to sell tickets.
 
 ## Deploy to Hostinger (Node.js Web App)
 

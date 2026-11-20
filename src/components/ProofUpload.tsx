@@ -1,0 +1,85 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Upload } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+
+const MAX_BYTES = 5 * 1024 * 1024;
+const ACCEPT = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
+
+export default function ProofUpload({ orderId, replace }: { orderId: string; replace?: boolean }) {
+  const router = useRouter();
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!file) return;
+    if (!ACCEPT.includes(file.type)) {
+      setMessage("Please upload a PNG, JPG, WEBP or PDF.");
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      setMessage("That file is larger than 5 MB.");
+      return;
+    }
+
+    setBusy(true);
+    setMessage("");
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      setMessage("Please sign in again.");
+      setBusy(false);
+      return;
+    }
+
+    // Storage policies only allow uploads under the caller's own folder.
+    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    const path = `${user.id}/${orderId}-${Date.now()}.${ext}`;
+    const { error: uploadError } = await supabase.storage
+      .from("payment-proofs")
+      .upload(path, file, { contentType: file.type });
+    if (uploadError) {
+      setMessage("Upload failed. Please try again.");
+      setBusy(false);
+      return;
+    }
+
+    const { error } = await supabase.rpc("submit_payment_proof", { p_order_id: orderId, p_path: path });
+    if (error) {
+      setMessage(
+        error.message.includes("order_not_payable")
+          ? "This order can no longer be paid. Please choose your seats again."
+          : "We couldn't save your proof. Please try again."
+      );
+      setBusy(false);
+      return;
+    }
+
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={submit} className="proof-upload">
+      <label htmlFor="proof" className="small" style={{ fontWeight: 700 }}>
+        {replace ? "Upload a different proof" : "Upload your transfer proof"}
+      </label>
+      <input
+        id="proof"
+        type="file"
+        accept={ACCEPT.join(",")}
+        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        required
+      />
+      <button type="submit" className="premium-button" disabled={busy || !file}>
+        {busy ? "Uploading…" : "Send proof"} <Upload size={16} />
+      </button>
+      {message && <p className="demo-message" role="alert">{message}</p>}
+    </form>
+  );
+}

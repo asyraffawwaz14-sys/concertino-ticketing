@@ -96,3 +96,101 @@ export function formatEventDate(iso: string | null) {
 export function formatRupiah(amount: number) {
   return `Rp${amount.toLocaleString("id-ID")}`;
 }
+
+export type OrderStatus = "pending" | "paid" | "expired" | "cancelled" | "failed" | "conflict";
+
+export type OrderDetail = {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  total: number;
+  expires_at: string;
+  payment_url: string | null;
+  payment_type: string | null;
+  paid_at: string | null;
+  created_at: string;
+  payment_method: "manual" | "midtrans";
+  proof_path: string | null;
+  proof_uploaded_at: string | null;
+  review_note: string | null;
+  customer_email: string | null;
+  customer_name: string | null;
+  event: { slug: string; title: string; starts_at: string | null } | null;
+  order_items: { price: number; seat: { row_label: string; seat_number: number }; tier: { name: string } }[];
+};
+
+const ORDER_FIELDS =
+  "id, code, status, total, expires_at, payment_url, payment_type, paid_at, created_at, payment_method, proof_path, proof_uploaded_at, review_note, customer_email, customer_name, event:events(slug, title, starts_at), order_items(price, seat:seats(row_label, seat_number), tier:ticket_tiers(name))";
+
+// A pending order past its payment window is effectively expired, even before Midtrans tells us.
+export function effectiveStatus(order: Pick<OrderDetail, "status" | "expires_at">): OrderStatus {
+  return order.status === "pending" && new Date(order.expires_at) <= new Date() ? "expired" : order.status;
+}
+
+export async function getMyOrder(code: string): Promise<OrderDetail | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("orders").select(ORDER_FIELDS).eq("code", code).maybeSingle();
+  if (error) throw error;
+  return data as unknown as OrderDetail | null;
+}
+
+export async function getMyOrders(): Promise<OrderDetail[]> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return [];
+  // Filter explicitly: admins can read every order through RLS, but "my orders" means the caller's.
+  const { data, error } = await supabase
+    .from("orders")
+    .select(ORDER_FIELDS)
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) throw error;
+  return data as unknown as OrderDetail[];
+}
+
+export type PaymentSettings = {
+  mode: "manual" | "midtrans";
+  manual_window_minutes: number;
+  bank_name: string | null;
+  account_number: string | null;
+  account_holder: string | null;
+  qris_path: string | null;
+  instructions: string | null;
+};
+
+export async function getPaymentSettings(): Promise<PaymentSettings | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("payment_settings")
+    .select("mode, manual_window_minutes, bank_name, account_number, account_holder, qris_path, instructions")
+    .maybeSingle();
+  return data as PaymentSettings | null;
+}
+
+export function qrisUrl(path: string | null) {
+  return path ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/payment-assets/${path}` : null;
+}
+
+// Admin view: manual payments waiting for review first, then the most recent orders.
+export async function getOrdersForReview(): Promise<(OrderDetail & { proofUrl: string | null })[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("orders")
+    .select(ORDER_FIELDS)
+    .order("proof_uploaded_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+
+  const orders = data as unknown as OrderDetail[];
+  const paths = orders.map((o) => o.proof_path).filter((p): p is string => Boolean(p));
+  const { data: signed } = paths.length
+    ? await supabase.storage.from("payment-proofs").createSignedUrls(paths, 60 * 30)
+    : { data: [] };
+  const urlByPath = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+
+  return orders.map((o) => ({ ...o, proofUrl: o.proof_path ? urlByPath.get(o.proof_path) ?? null : null }));
+}

@@ -105,7 +105,27 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
 
   async function release(seatIds: string[] | null) {
     setBusy(true);
-    await supabase.rpc("release_seats", { p_event_id: eventId, p_seat_ids: seatIds });
+    const { data } = await supabase.rpc("release_seats", { p_event_id: eventId, p_seat_ids: seatIds });
+    if (data === 0) setMessage("These seats are in checkout. Finish the payment or wait for it to expire.");
+    await refresh();
+    setBusy(false);
+  }
+
+  async function checkout() {
+    setBusy(true);
+    setMessage("");
+    const res = await fetch("/api/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ eventId }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { url?: string; code?: string; error?: string };
+    if (body.url) {
+      window.location.href = body.url;
+      return;
+    }
+    setMessage(body.error ?? "Checkout failed. Please try again.");
+    if (body.code) router.push(`/orders/${body.code}`);
     await refresh();
     setBusy(false);
   }
@@ -202,11 +222,17 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
         >
           {busy ? "PLEASE WAIT…" : signedIn ? `HOLD ${picked.length || ""} SEAT${picked.length === 1 ? "" : "S"} FOR 10 MIN` : "SIGN IN TO HOLD SEATS"}
         </button>
-        <button className="btn btn-outline" disabled style={{ opacity: 0.55, cursor: "not-allowed", color: "#6a2836" }}>
-          CHECKOUT — NEXT PHASE
+        <button
+          type="button"
+          className="btn btn-outline"
+          onClick={checkout}
+          disabled={busy || held.length === 0}
+          style={{ color: "#6a2836", ...(held.length === 0 ? { opacity: 0.55, cursor: "not-allowed" } : {}) }}
+        >
+          {held.length ? `CHECKOUT · Rp${held.reduce((sum, s) => sum + priceOf(s), 0).toLocaleString("id-ID")}` : "CHECKOUT"}
         </button>
       </div>
-      <p className="muted small">Held seats are reserved for you for 10 minutes. Tap a dark seat to release it.</p>
+      <p className="muted small">Hold your seats first, then check out. Held seats are reserved for 10 minutes, and until your payment deadline once you check out. Tap a dark seat to release it.</p>
     </div>
   );
 }
