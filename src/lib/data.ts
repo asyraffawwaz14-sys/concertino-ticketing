@@ -455,3 +455,12 @@ export async function getDoorStats(eventId: string): Promise<DoorStats> {
     recent,
   };
 }
+
+export type TeamMember = { user_id: string; email: string; full_name: string | null; role: "admin" | "crew"; since: string | null };
+
+// Admin only: who has admin or crew access.
+export async function getTeam(): Promise<TeamMember[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("admin_list_team");
+  return (data ?? []) as TeamMember[];
+}

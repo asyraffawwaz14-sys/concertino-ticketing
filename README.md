@@ -59,12 +59,9 @@ Expired holds count as available immediately and are reclaimed by the next `hold
 
 Layout details: `seats.row_order` orders rows (VVIP = 0), `venues.layout.markers` draws non-seat areas like the FOH desk, and `ticket_tiers.invitation_only` seats can only be checked out with a free code that has **Can claim VVIP invitation seats** (`includes_vvip`). A zero-total order without a code is refused (`price_not_set`), so an unpriced show can't give seats away. Drafts are visible to staff for preview (linked from `/admin`) but can't be held.
 
-Row Level Security: visitors read published events, tiers and seat status; only admins write. To grant a role:
+Row Level Security: visitors read published events, tiers and seat status; only admins write.
 
-```sql
-update public.profiles set role = 'admin'  -- or 'crew'
-where id = (select id from auth.users where email = 'person@example.com');
-```
+**Team roles:** in **/admin → Team**, enter the email of someone's Concertino account (they must register first) and choose **Crew** (door check-in only) or **Admin** (everything). Members can be switched or removed there. `admin_set_role` refuses to demote the last admin, and every change is logged in `role_changes`.
 
 ## Payments: manual transfer (current default)
 
@@ -113,7 +110,7 @@ When an order becomes paid (Midtrans settlement, admin-confirmed transfer, or a 
 - Every scan is written to `check_ins` (staff-readable audit log).
 - Crew who open a QR with the phone camera land on `/scan/<token>`, which now has a **Check in guest** button.
 
-To give someone door access, set their role to `crew` (see Database).
+To give someone door access, add them as **Crew** in **/admin → Team**.
 
 ## Payments (Midtrans)
 
@@ -148,7 +145,7 @@ Without the keys, checkout answers "Payments are not configured yet." Switch to 
 - `/auth/signout` — POST to sign out
 - `/tickets`, `/tickets/[id]` — the user's e-tickets with QR codes
 - `/scan/[token]` — QR target; staff see ticket validity
-- `/admin` — admins only: orders with transfer proofs to confirm or reject, sales and invitation totals, promo & invitation codes, payment settings
+- `/admin` — admins only: orders with transfer proofs to confirm or reject, sales and invitation totals, promo & invitation codes, payment settings, team roles
 - `/check-in` — admins and crew: camera QR scanning, live door stats, recent scans
 
 **Important:** Accounts, event data and orders are real. Payments are manual transfers confirmed by an admin until a gateway is approved. Do not use this to sell tickets.

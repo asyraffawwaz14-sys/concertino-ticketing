@@ -5,6 +5,8 @@ import OrderReview from "@/components/OrderReview";
 import PaymentSettingsForm from "@/components/PaymentSettingsForm";
 import PromoForm from "@/components/PromoForm";
 import PromoToggle from "@/components/PromoToggle";
+import TeamManager from "@/components/TeamManager";
+import { createClient } from "@/lib/supabase/server";
 import { PROMO_CATEGORY_LABEL } from "@/lib/seats";
 import {
   getCurrentRole,
@@ -12,6 +14,7 @@ import {
   getPaymentSettings,
   getPromoCodesWithUsage,
   getEventsForStaff,
+  getTeam,
   formatEventDate,
   effectiveStatus,
   formatRupiah,
@@ -39,13 +42,15 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   if (role !== "admin") redirect("/account?denied=admin");
 
   const requested = (await searchParams).tab;
-  const tab = requested === "payments" || requested === "promos" ? requested : "orders";
+  const tab = requested === "payments" || requested === "promos" || requested === "team" ? requested : "orders";
   const [orders, settings, promos, events] = await Promise.all([
     getOrdersForReview(),
     getPaymentSettings(),
     getPromoCodesWithUsage(),
     getEventsForStaff(),
   ]);
+  const team = tab === "team" ? await getTeam() : [];
+  const myEmail = tab === "team" ? (await (await createClient()).auth.getUser()).data.user?.email ?? null : null;
   const toReview = orders.filter((o) => effectiveStatus(o) === "pending" && o.proof_uploaded_at).length;
   const paid = orders.filter((o) => o.status === "paid");
   const seatsSold = paid.reduce((n, o) => n + o.order_items.length, 0);
@@ -83,9 +88,15 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <Link href="/admin" className={tab === "orders" ? "active" : ""}>Orders{toReview ? ` (${toReview})` : ""}</Link>
           <Link href="/admin?tab=promos" className={tab === "promos" ? "active" : ""}>Promo & invitations</Link>
           <Link href="/admin?tab=payments" className={tab === "payments" ? "active" : ""}>Payment settings</Link>
+          <Link href="/admin?tab=team" className={tab === "team" ? "active" : ""}>Team</Link>
         </nav>
 
-        {tab === "promos" ? (
+        {tab === "team" ? (
+          <div className="panel">
+            <h3 className="serif" style={{ fontSize: 24, marginTop: 0 }}>Team access</h3>
+            <TeamManager team={team} myEmail={myEmail} />
+          </div>
+        ) : tab === "promos" ? (
           <div style={{ display: "grid", gap: 24 }}>
             <div className="panel">
               <h3 className="serif" style={{ fontSize: 24, marginTop: 0 }}>New code</h3>
