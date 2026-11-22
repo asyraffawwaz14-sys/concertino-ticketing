@@ -170,7 +170,11 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
   }
 
   const label = (s: SeatCell) => `${s.row}${s.number}`;
-  const priceOf = (s: SeatCell) => tierById.get(s.tierId)?.price ?? 0;
+  // What the buyer pays now: the early-bird price when one is running (the server charges the same).
+  const priceOf = (s: SeatCell) => {
+    const t = tierById.get(s.tierId);
+    return t ? t.sale_price ?? t.price : 0;
+  };
   const pickedSeats = seats.filter((s) => picked.includes(s.id));
   const total = [...held, ...pickedSeats].reduce((sum, s) => sum + priceOf(s), 0);
   const clock = secondsLeft !== null ? `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}` : "";
@@ -242,7 +246,18 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
         {tiers.map((t) => (
           <span key={t.id}>
             <i className="dot" style={{ background: t.color }} />
-            {t.name} · {t.invitation_only ? "Invitation only" : t.price > 0 ? `Rp${t.price.toLocaleString("id-ID")}` : "Price to be announced"}
+            {t.name} ·{" "}
+            {t.invitation_only ? (
+              "Invitation only"
+            ) : t.price <= 0 ? (
+              "Price to be announced"
+            ) : t.sale_price != null ? (
+              <>
+                <s className="price-was">Rp{t.price.toLocaleString("id-ID")}</s> <strong>Rp{t.sale_price.toLocaleString("id-ID")}</strong>
+              </>
+            ) : (
+              `Rp${t.price.toLocaleString("id-ID")}`
+            )}
           </span>
         ))}
         <span><i className="dot" style={{ background: "#2c1821" }} />Held by you</span>

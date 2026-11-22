@@ -6,6 +6,7 @@ import TierEditor from "@/components/TierEditor";
 import AdminSeatGrid from "@/components/AdminSeatGrid";
 import RowLayoutEditor from "@/components/RowLayoutEditor";
 import EventImageEditor from "@/components/EventImageEditor";
+import EarlyBirdEditor from "@/components/EarlyBirdEditor";
 import { getCurrentRole, getEventForAdmin, getSeatMap, getVenues, jakartaParts, formatEventDate } from "@/lib/data";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 
@@ -94,6 +95,23 @@ export default async function AdminEvent({ params }: { params: Promise<{ id: str
           <h3 className="serif" style={{ fontSize: 24, marginTop: 0 }}>Categories & prices</h3>
           {/* Keyed on the tier and seat set so the editors reset after adds, deletes and layout changes. */}
           <TierEditor key={event.ticket_tiers.map((t) => t.id).join()} eventId={event.id} tiers={event.ticket_tiers} stats={stats} />
+        </section>
+
+        <section className="panel" style={{ marginTop: 24 }}>
+          <h3 className="serif" style={{ fontSize: 24, marginTop: 0 }}>Early-bird discount</h3>
+          <EarlyBirdEditor
+            key={`${event.early_bird_percent}:${event.early_bird_starts_at}:${event.early_bird_ends_at}`}
+            eventId={event.id}
+            tiers={event.ticket_tiers}
+            enabled={event.early_bird_percent !== null}
+            initial={{
+              percent: event.early_bird_percent ?? 15,
+              startDate: jakartaParts(event.early_bird_starts_at).date,
+              startTime: jakartaParts(event.early_bird_starts_at).time,
+              endDate: jakartaParts(event.early_bird_ends_at).date,
+              endTime: jakartaParts(event.early_bird_ends_at).time || "23:59",
+            }}
+          />
         </section>
 
         <section className="panel" style={{ marginTop: 24 }}>

@@ -11,7 +11,27 @@ export type Tier = {
   color: string;
   sort_order: number;
   invitation_only: boolean;
+  /** Price after a running early-bird discount; null when no discount applies. */
+  sale_price?: number | null;
 };
+
+export type EarlyBird = { early_bird_percent: number | null; early_bird_starts_at: string | null; early_bird_ends_at: string | null };
+
+/** The early-bird percentage running at `now`, or null. Mirrors public.active_early_bird for display. */
+export function activeEarlyBird(e: EarlyBird, now = Date.now()): number | null {
+  if (!e.early_bird_percent || !e.early_bird_ends_at) return null;
+  if (now >= Date.parse(e.early_bird_ends_at)) return null;
+  if (e.early_bird_starts_at && now < Date.parse(e.early_bird_starts_at)) return null;
+  return e.early_bird_percent;
+}
+
+/** Mirrors public.sale_price: rounded to whole rupiah. */
+export function discounted(price: number, pct: number | null) {
+  return pct && price > 0 ? Math.round((price * (100 - pct)) / 100) : price;
+}
+
+/** What a buyer pays for a category right now. */
+export const payPrice = (t: Tier) => t.sale_price ?? t.price;
 
 // placement "outside": an area beside the seating (e.g. the FOH desk). The block keeps `seats` empty
 // slots so its seats stay aligned with the rows above, and the label is drawn past the row's end.
@@ -29,6 +49,11 @@ export type EventSummary = {
   status: "draft" | "published" | "cancelled";
   max_seats_per_order: number;
   image_path: string | null;
+  early_bird_percent: number | null;
+  early_bird_starts_at: string | null;
+  early_bird_ends_at: string | null;
+  /** Early-bird percentage running now (computed on the server), or null. */
+  early_bird_active: number | null;
   venue: { name: string; city: string; address: string | null; layout: { markers?: VenueMarker[] } | null } | null;
   ticket_tiers: Tier[];
 };
@@ -36,10 +61,17 @@ export type EventSummary = {
 export type { SeatCell };
 
 const EVENT_FIELDS =
-  "id, slug, title, subtitle, description, starts_at, doors_open_at, time_tba, status, max_seats_per_order, image_path, venue:venues(name, city, address, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)";
+  "id, slug, title, subtitle, description, starts_at, doors_open_at, time_tba, status, max_seats_per_order, image_path, early_bird_percent, early_bird_starts_at, early_bird_ends_at, venue:venues(name, city, address, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)";
 
 function sortTiers(event: EventSummary): EventSummary {
-  return { ...event, ticket_tiers: [...event.ticket_tiers].sort((a, b) => a.sort_order - b.sort_order) };
+  const pct = activeEarlyBird(event);
+  return {
+    ...event,
+    early_bird_active: pct,
+    ticket_tiers: [...event.ticket_tiers]
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((t) => ({ ...t, sale_price: pct && !t.invitation_only && t.price > 0 ? discounted(t.price, pct) : null })),
+  };
 }
 
 export async function getPublishedEvents(): Promise<EventSummary[]> {
@@ -360,6 +392,9 @@ export type EventForAdmin = {
   max_seats_per_order: number;
   venue_id: string | null;
   image_path: string | null;
+  early_bird_percent: number | null;
+  early_bird_starts_at: string | null;
+  early_bird_ends_at: string | null;
   venue: { name: string; city: string; layout: { markers?: VenueMarker[] } | null } | null;
   ticket_tiers: Tier[];
 };
@@ -370,7 +405,7 @@ export async function getEventForAdmin(id: string): Promise<EventForAdmin | null
   const { data } = await supabase
     .from("events")
     .select(
-      "id, slug, title, subtitle, description, status, starts_at, doors_open_at, time_tba, max_seats_per_order, venue_id, image_path, venue:venues(name, city, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)"
+      "id, slug, title, subtitle, description, status, starts_at, doors_open_at, time_tba, max_seats_per_order, venue_id, image_path, early_bird_percent, early_bird_starts_at, early_bird_ends_at, venue:venues(name, city, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)"
     )
     .eq("id", id)
     .maybeSingle();
