@@ -57,7 +57,7 @@ export default function TierEditor({ eventId, tiers, stats }: { eventId: string;
   const update = (id: string, patch: Partial<Tier>) => setRows((r) => r.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   const dirty = rows.filter((r) => {
     const o = tiers.find((t) => t.id === r.id)!;
-    return o.name !== r.name || o.price !== r.price || o.color !== r.color;
+    return o.name !== r.name || o.price !== r.price || o.color !== r.color || o.invitation_only !== r.invitation_only;
   });
 
   async function save() {
@@ -67,7 +67,7 @@ export default function TierEditor({ eventId, tiers, stats }: { eventId: string;
     for (const t of dirty) {
       const { error } = await supabase
         .from("ticket_tiers")
-        .update({ name: t.name.trim(), price: t.price, color: t.color })
+        .update({ name: t.name.trim(), price: t.price, color: t.color, invitation_only: t.invitation_only })
         .eq("id", t.id);
       if (error) {
         setBusy(false);
@@ -111,7 +111,10 @@ export default function TierEditor({ eventId, tiers, stats }: { eventId: string;
                 <tr key={t.id}>
                   <td>
                     <input className="field" value={t.name} onChange={(e) => update(t.id, { name: e.target.value })} style={{ minWidth: 170 }} />
-                    {t.invitation_only && <div className="small muted" style={{ marginTop: 4 }}>Invitation only (VVIP codes)</div>}
+                    <label className="small muted" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6, fontWeight: 400 }}>
+                      <input type="checkbox" checked={t.invitation_only} onChange={(e) => update(t.id, { invitation_only: e.target.checked })} />
+                      Invitation only (needs a VVIP code)
+                    </label>
                   </td>
                   <td>
                     <input

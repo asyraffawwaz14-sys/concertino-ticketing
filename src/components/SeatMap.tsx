@@ -25,6 +25,10 @@ type Props = {
   maxSeats: number;
   signedIn: boolean;
   markers?: VenueMarker[];
+  /** Early-bird percentage running now, or null. */
+  earlyBird?: number | null;
+  /** Group offer: percent off when one order has at least `min` tickets. */
+  groupOffer?: { min: number; percent: number } | null;
 };
 
 const markerTitle = (label: string) => (label === "FOH" ? "Front of house (sound & lighting desk)" : label);
@@ -43,7 +47,7 @@ function useCountdown(until: string | null) {
   return Math.max(0, Math.floor((new Date(until).getTime() - now) / 1000));
 }
 
-export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, signedIn, markers = [] }: Props) {
+export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, signedIn, markers = [], earlyBird = null, groupOffer = null }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [seats, setSeats] = useState(initialSeats);
@@ -171,12 +175,22 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
 
   const label = (s: SeatCell) => `${s.row}${s.number}`;
   // What the buyer pays now: the early-bird price when one is running (the server charges the same).
-  const priceOf = (s: SeatCell) => {
-    const t = tierById.get(s.tierId);
-    return t ? t.sale_price ?? t.price : 0;
-  };
   const pickedSeats = seats.filter((s) => picked.includes(s.id));
-  const total = [...held, ...pickedSeats].reduce((sum, s) => sum + priceOf(s), 0);
+  const seatCount = held.length + pickedSeats.length;
+  // Mirrors create_order: early bird and group offer don't stack, the larger one applies.
+  const pctFor = (count: number) => Math.max(earlyBird ?? 0, groupOffer && count >= groupOffer.min ? groupOffer.percent : 0) || null;
+  const groupActive = groupOffer !== null && seatCount >= groupOffer.min && groupOffer.percent > (earlyBird ?? 0);
+  const priceAt = (s: SeatCell, pct: number | null) => {
+    const t = tierById.get(s.tierId);
+    if (!t) return 0;
+    return pct && t.price > 0 ? Math.round((t.price * (100 - pct)) / 100) : t.price;
+  };
+  const sum = (list: SeatCell[]) => {
+    const pct = pctFor(list.length);
+    return list.reduce((n, s) => n + priceAt(s, pct), 0);
+  };
+  const total = sum([...held, ...pickedSeats]);
+  const heldTotal = sum(held);
   const clock = secondsLeft !== null ? `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}` : "";
 
   return (
@@ -317,6 +331,17 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
         </form>
       )}
 
+      {groupOffer && groupOffer.percent > (earlyBird ?? 0) && (
+        <p className="group-offer-note" role="status">
+          {groupActive
+            ? `Group offer applied: ${groupOffer.percent}% off for ${seatCount} tickets.`
+            : seatCount > 0
+              ? `Add ${groupOffer.min - seatCount} more ticket${groupOffer.min - seatCount === 1 ? "" : "s"} to get ${groupOffer.percent}% off (group offer, ${groupOffer.min}+ tickets).`
+              : `Group offer: ${groupOffer.percent}% off when you buy ${groupOffer.min} or more tickets in one order.`}
+          {groupOffer.min > maxSeats && " (Not available yet: the per-order seat limit is lower.)"}
+        </p>
+      )}
+
       <hr style={{ border: 0, borderTop: "1px solid #e8dccb", margin: "25px 0" }} />
 
       <div className="flex" style={{ justifyContent: "space-between" }}>
@@ -360,7 +385,7 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
             ? "CHECKOUT"
             : promo?.total === 0
               ? "CLAIM INVITATION"
-              : `CHECKOUT · Rp${(promo ? promo.total : held.reduce((sum, s) => sum + priceOf(s), 0)).toLocaleString("id-ID")}`}
+              : `CHECKOUT · Rp${(promo ? promo.total : heldTotal).toLocaleString("id-ID")}`}
         </button>
       </div>
       <p className="muted small">Hold your seats first, then check out. Held seats are reserved for 10 minutes, and until your payment deadline once you check out. Tap a dark seat to release it.</p>

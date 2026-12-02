@@ -7,6 +7,7 @@ import AdminSeatGrid from "@/components/AdminSeatGrid";
 import RowLayoutEditor from "@/components/RowLayoutEditor";
 import EventImageEditor from "@/components/EventImageEditor";
 import EarlyBirdEditor from "@/components/EarlyBirdEditor";
+import GroupOfferEditor from "@/components/GroupOfferEditor";
 import { getCurrentRole, getEventForAdmin, getSeatMap, getVenues, jakartaParts, formatEventDate } from "@/lib/data";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 
@@ -111,6 +112,16 @@ export default async function AdminEvent({ params }: { params: Promise<{ id: str
               endDate: jakartaParts(event.early_bird_ends_at).date,
               endTime: jakartaParts(event.early_bird_ends_at).time || "23:59",
             }}
+          />
+        </section>
+
+        <section className="panel" style={{ marginTop: 24 }}>
+          <h3 className="serif" style={{ fontSize: 24, marginTop: 0 }}>Group offer</h3>
+          <GroupOfferEditor
+            key={`${event.group_min_tickets}:${event.group_percent}:${event.max_seats_per_order}`}
+            eventId={event.id}
+            maxSeats={event.max_seats_per_order}
+            initial={{ min: event.group_min_tickets, percent: event.group_percent }}
           />
         </section>
 

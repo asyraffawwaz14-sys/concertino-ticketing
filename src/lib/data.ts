@@ -54,6 +54,8 @@ export type EventSummary = {
   early_bird_ends_at: string | null;
   /** Early-bird percentage running now (computed on the server), or null. */
   early_bird_active: number | null;
+  group_min_tickets: number | null;
+  group_percent: number | null;
   venue: { name: string; city: string; address: string | null; layout: { markers?: VenueMarker[] } | null } | null;
   ticket_tiers: Tier[];
 };
@@ -61,7 +63,7 @@ export type EventSummary = {
 export type { SeatCell };
 
 const EVENT_FIELDS =
-  "id, slug, title, subtitle, description, starts_at, doors_open_at, time_tba, status, max_seats_per_order, image_path, early_bird_percent, early_bird_starts_at, early_bird_ends_at, venue:venues(name, city, address, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)";
+  "id, slug, title, subtitle, description, starts_at, doors_open_at, time_tba, status, max_seats_per_order, image_path, early_bird_percent, early_bird_starts_at, early_bird_ends_at, group_min_tickets, group_percent, venue:venues(name, city, address, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)";
 
 function sortTiers(event: EventSummary): EventSummary {
   const pct = activeEarlyBird(event);
@@ -395,6 +397,8 @@ export type EventForAdmin = {
   early_bird_percent: number | null;
   early_bird_starts_at: string | null;
   early_bird_ends_at: string | null;
+  group_min_tickets: number | null;
+  group_percent: number | null;
   venue: { name: string; city: string; layout: { markers?: VenueMarker[] } | null } | null;
   ticket_tiers: Tier[];
 };
@@ -405,7 +409,7 @@ export async function getEventForAdmin(id: string): Promise<EventForAdmin | null
   const { data } = await supabase
     .from("events")
     .select(
-      "id, slug, title, subtitle, description, status, starts_at, doors_open_at, time_tba, max_seats_per_order, venue_id, image_path, early_bird_percent, early_bird_starts_at, early_bird_ends_at, venue:venues(name, city, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)"
+      "id, slug, title, subtitle, description, status, starts_at, doors_open_at, time_tba, max_seats_per_order, venue_id, image_path, early_bird_percent, early_bird_starts_at, early_bird_ends_at, group_min_tickets, group_percent, venue:venues(name, city, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)"
     )
     .eq("id", id)
     .maybeSingle();
