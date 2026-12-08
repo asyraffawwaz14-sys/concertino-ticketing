@@ -8,6 +8,9 @@ import {
   holdErrorMessage,
   promoErrorMessage,
   toSeatCells,
+  blockLayout,
+  SEAT_PX,
+  SEAT_GAP_PX,
   PROMO_CATEGORY_LABEL,
   type PromoPreview,
   type SeatCell,
@@ -33,8 +36,6 @@ type Props = {
 
 const markerTitle = (label: string) => (label === "FOH" ? "Front of house (sound & lighting desk)" : label);
 
-const SEAT_PX = 28;
-const SEAT_GAP_PX = 4;
 
 function useCountdown(until: string | null) {
   const [now, setNow] = useState(() => Date.now());
@@ -92,6 +93,7 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
   }, [secondsLeft, refresh]);
 
   // Rows → blocks → seats, so aisles fall between blocks.
+  const blockOf = useMemo(() => blockLayout(seats), [seats]);
   const rows = useMemo(() => {
     const byRow = new Map<string, Map<string, SeatCell[]>>();
     for (const s of seats) {
@@ -203,7 +205,7 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
             <div key={row} className="seat-row">
               <strong className="row-label">{row}</strong>
               {blocks.map((cells) => (
-                <div key={cells[0].section} className={`seat-block ${cells[0].section === "VVIP" ? "seat-block-vvip" : ""}`}>
+                <div key={cells[0].section} {...blockOf(row, cells[0].section)}>
                   {cells.map((s) => {
                     const tier = tierById.get(s.tierId);
                     const taken = s.status !== "available" && !s.mine;

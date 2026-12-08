@@ -1,4 +1,5 @@
 // Shared by the server page and the client seat map, so no server-only imports here.
+import type { CSSProperties } from "react";
 
 export type SeatStatus = "available" | "held" | "sold" | "blocked";
 
@@ -86,4 +87,29 @@ export function promoErrorMessage(message: string) {
   if (message.includes("promo_already_used")) return "You've already used this code.";
   if (message.includes("promo_not_for_vvip")) return "This code can't be used for VVIP seats. Release the VVIP seats or use a VVIP invitation code.";
   return null;
+}
+
+// Aisle-aligned blocks: every Left/Right block is as wide as its widest row, with seats pushed toward
+// the centre aisle, so a short row leaves its gap at the wall and seat numbers line up by column.
+// The VVIP row keeps its own (natural) width.
+export const SEAT_PX = 28;
+export const SEAT_GAP_PX = 4;
+
+export function blockLayout(seats: SeatCell[]) {
+  const counts = new Map<string, number>();
+  for (const s of seats) if (s.row !== "VVIP") counts.set(`${s.row}|${s.section}`, (counts.get(`${s.row}|${s.section}`) ?? 0) + 1);
+  const widest = new Map<string, number>();
+  for (const [key, n] of counts) {
+    const section = key.split("|")[1];
+    widest.set(section, Math.max(widest.get(section) ?? 0, n));
+  }
+  return (row: string, section: string): { className: string; style?: CSSProperties } => {
+    if (row === "VVIP") return { className: "seat-block seat-block-vvip" };
+    const n = widest.get(section);
+    if (!n || (section !== "Left" && section !== "Right")) return { className: "seat-block" };
+    return {
+      className: "seat-block",
+      style: { minWidth: n * SEAT_PX + (n - 1) * SEAT_GAP_PX, justifyContent: section === "Left" ? "flex-end" : "flex-start" },
+    };
+  };
 }

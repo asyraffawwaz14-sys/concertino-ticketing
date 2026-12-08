@@ -3,11 +3,9 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { SeatCell } from "@/lib/seats";
+import { blockLayout, SEAT_PX, SEAT_GAP_PX, type SeatCell } from "@/lib/seats";
 import type { Tier, VenueMarker } from "@/lib/data";
 
-const SEAT_PX = 28;
-const SEAT_GAP_PX = 4;
 
 // Admin view of the seat map: pick available or blocked seats and block/unblock them.
 // Held, in-checkout and sold seats are shown but can't be selected.
@@ -28,6 +26,7 @@ export default function AdminSeatGrid({
   const [message, setMessage] = useState("");
   const tierById = useMemo(() => new Map(tiers.map((t) => [t.id, t])), [tiers]);
 
+  const blockOf = useMemo(() => blockLayout(seats), [seats]);
   const rows = useMemo(() => {
     const byRow = new Map<string, Map<string, SeatCell[]>>();
     for (const s of seats) {
@@ -76,7 +75,7 @@ export default function AdminSeatGrid({
             <div key={row} className="seat-row">
               <strong className="row-label">{row}</strong>
               {blocks.map((cells) => (
-                <div key={cells[0].section} className={`seat-block ${cells[0].section === "VVIP" ? "seat-block-vvip" : ""}`}>
+                <div key={cells[0].section} {...blockOf(row, cells[0].section)}>
                   {cells.map((s) => {
                     const tier = tierById.get(s.tierId);
                     const isPicked = picked.includes(s.id);
