@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Nav from "@/components/Nav";
+import Nav from "@/components/NavClient";
 import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 

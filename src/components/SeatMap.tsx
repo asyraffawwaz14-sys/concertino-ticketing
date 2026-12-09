@@ -32,6 +32,8 @@ type Props = {
   earlyBird?: number | null;
   /** Group offer: percent off when one order has at least `min` tickets. */
   groupOffer?: { min: number; percent: number } | null;
+  /** Buy X get Y free: in every X+Y tickets the Y cheapest are free. */
+  bundle?: { buy: number; free: number } | null;
 };
 
 const markerTitle = (label: string) => (label === "FOH" ? "Front of house (sound & lighting desk)" : label);
@@ -48,7 +50,7 @@ function useCountdown(until: string | null) {
   return Math.max(0, Math.floor((new Date(until).getTime() - now) / 1000));
 }
 
-export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, signedIn, markers = [], earlyBird = null, groupOffer = null }: Props) {
+export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, signedIn, markers = [], earlyBird = null, groupOffer = null, bundle = null }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [seats, setSeats] = useState(initialSeats);
@@ -187,10 +189,23 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
     if (!t) return 0;
     return pct && t.price > 0 ? Math.round((t.price * (100 - pct)) / 100) : t.price;
   };
+  // Mirrors held_seat_prices: the percent total, or the bundle total (cheapest paid seats free) when lower.
+  const freeCount = (count: number) => (bundle ? Math.floor(count / (bundle.buy + bundle.free)) * bundle.free : 0);
+  const bundleSaving = (list: SeatCell[]) =>
+    list
+      .map((s) => priceAt(s, null))
+      .filter((p) => p > 0)
+      .sort((a, b) => a - b)
+      .slice(0, freeCount(list.length))
+      .reduce((n, p) => n + p, 0);
   const sum = (list: SeatCell[]) => {
     const pct = pctFor(list.length);
-    return list.reduce((n, s) => n + priceAt(s, pct), 0);
+    const pctTotal = list.reduce((n, s) => n + priceAt(s, pct), 0);
+    const bundleTotal = list.reduce((n, s) => n + priceAt(s, null), 0) - bundleSaving(list);
+    return freeCount(list.length) > 0 && bundleTotal < pctTotal ? bundleTotal : pctTotal;
   };
+  const allSeats = [...held, ...pickedSeats];
+  const bundleWins = bundle !== null && freeCount(allSeats.length) > 0 && sum(allSeats) < allSeats.reduce((n, s) => n + priceAt(s, pctFor(allSeats.length)), 0);
   const total = sum([...held, ...pickedSeats]);
   const heldTotal = sum(held);
   const clock = secondsLeft !== null ? `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}` : "";
@@ -333,7 +348,20 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
         </form>
       )}
 
-      {groupOffer && groupOffer.percent > (earlyBird ?? 0) && (
+      {bundle && (
+        <p className="group-offer-note" role="status">
+          {bundleWins
+            ? `Buy ${bundle.buy} get ${bundle.free} free applied: ${freeCount(seatCount)} free ticket${freeCount(seatCount) === 1 ? "" : "s"} (the cheapest).`
+            : seatCount > 0 && freeCount(seatCount) === 0
+              ? `Add ${bundle.buy + bundle.free - seatCount} more ticket${bundle.buy + bundle.free - seatCount === 1 ? "" : "s"} to get ${bundle.free} free (buy ${bundle.buy} get ${bundle.free}).`
+              : seatCount > 0
+                ? `Buy ${bundle.buy} get ${bundle.free} free: your current discount already gives a lower total, so that one is used.`
+                : `Buy ${bundle.buy} get ${bundle.free} free: the cheapest ${bundle.free === 1 ? "ticket" : "tickets"} in every ${bundle.buy + bundle.free} ${bundle.free === 1 ? "is" : "are"} free.`}
+          {bundle.buy + bundle.free > maxSeats && " (Not available yet: the per-order seat limit is lower.)"}
+        </p>
+      )}
+
+      {groupOffer && groupOffer.percent > (earlyBird ?? 0) && !bundleWins && (
         <p className="group-offer-note" role="status">
           {groupActive
             ? `Group offer applied: ${groupOffer.percent}% off for ${seatCount} tickets.`

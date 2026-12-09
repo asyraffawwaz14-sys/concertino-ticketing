@@ -1,7 +1,8 @@
-"use client";
-import Link from "next/link";
-import {useEffect,useState} from "react";
-import {Menu,X,ArrowUpRight} from "lucide-react";
-import {createClient} from "@/lib/supabase/client";
-type Role="customer"|"admin"|"crew";
-export default function Nav(){const [open,setOpen]=useState(false);const [signedIn,setSignedIn]=useState(false);const [role,setRole]=useState<Role|null>(null);useEffect(()=>{const supabase=createClient();const load=async(userId:string|undefined)=>{setSignedIn(!!userId);if(!userId){setRole(null);return}const {data}=await supabase.from("profiles").select("role").eq("id",userId).maybeSingle();setRole((data?.role as Role|undefined)??"customer")};supabase.auth.getSession().then(({data})=>load(data.session?.user.id));const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,session)=>{load(session?.user.id)});return ()=>subscription.unsubscribe()},[]);const close=()=>setOpen(false);return <header className="nav upgraded-nav"><div className="shell nav-inner"><Link href="/" className="brand">CONCERTINO<small>JAKARTA</small></Link><button className="mobile-menu" aria-label="Toggle navigation" onClick={()=>setOpen(!open)}>{open?<X size={23}/>:<Menu size={23}/>}</button><nav className={`navlinks ${open?"is-open":""}`}><Link href="/" onClick={close}>Discover</Link><Link href="/seats" onClick={close}>Seat map</Link>{role==="admin"&&<Link href="/admin" onClick={close}>Admin</Link>}{(role==="admin"||role==="crew")&&<Link href="/check-in" onClick={close}>Check-in</Link>}{signedIn?<Link href="/account" className="nav-cta" onClick={close}>My account <ArrowUpRight size={15}/></Link>:<Link href="/login" className="nav-cta" onClick={close}>Sign in <ArrowUpRight size={15}/></Link>}</nav></div></header>}
+import NavClient from "@/components/NavClient";
+import { eventImageUrl, getSiteSettings } from "@/lib/data";
+
+// Server wrapper so the logo is in the first paint (no flash of the text brand).
+export default async function Nav() {
+  const site = await getSiteSettings();
+  return <NavClient logoUrl={eventImageUrl(site.logo_path)} />;
+}

@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Nav from "@/components/Nav";
+import Nav from "@/components/NavClient";
 import {
   ArrowRight,
   Eye,

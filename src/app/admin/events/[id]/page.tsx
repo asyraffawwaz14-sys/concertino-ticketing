@@ -8,6 +8,7 @@ import RowLayoutEditor from "@/components/RowLayoutEditor";
 import EventImageEditor from "@/components/EventImageEditor";
 import EarlyBirdEditor from "@/components/EarlyBirdEditor";
 import GroupOfferEditor from "@/components/GroupOfferEditor";
+import BundleOfferEditor from "@/components/BundleOfferEditor";
 import { getCurrentRole, getEventForAdmin, getSeatMap, getVenues, jakartaParts, formatEventDate } from "@/lib/data";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 
@@ -122,6 +123,16 @@ export default async function AdminEvent({ params }: { params: Promise<{ id: str
             eventId={event.id}
             maxSeats={event.max_seats_per_order}
             initial={{ min: event.group_min_tickets, percent: event.group_percent }}
+          />
+        </section>
+
+        <section className="panel" style={{ marginTop: 24 }}>
+          <h3 className="serif" style={{ fontSize: 24, marginTop: 0 }}>Buy X get Y free</h3>
+          <BundleOfferEditor
+            key={`${event.bundle_buy}:${event.bundle_free}:${event.max_seats_per_order}`}
+            eventId={event.id}
+            maxSeats={event.max_seats_per_order}
+            initial={{ buy: event.bundle_buy, free: event.bundle_free }}
           />
         </section>
 

@@ -90,6 +90,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <Link href="/admin?tab=promos" className={tab === "promos" ? "active" : ""}>Promo & invitations</Link>
           <Link href="/admin?tab=payments" className={tab === "payments" ? "active" : ""}>Payment settings</Link>
           <Link href="/admin?tab=team" className={tab === "team" ? "active" : ""}>Team</Link>
+          <Link href="/admin/site">Homepage & announcement</Link>
         </nav>
 
         {tab === "team" ? (

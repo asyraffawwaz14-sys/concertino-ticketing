@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Nav from "@/components/Nav";
+import Nav from "@/components/NavClient";
 import {
   ArrowRight,
   Eye,

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { toSeatCells, type SeatCell, type SeatMapRow } from "@/lib/seats";
 
@@ -56,6 +57,8 @@ export type EventSummary = {
   early_bird_active: number | null;
   group_min_tickets: number | null;
   group_percent: number | null;
+  bundle_buy: number | null;
+  bundle_free: number | null;
   venue: { name: string; city: string; address: string | null; layout: { markers?: VenueMarker[] } | null } | null;
   ticket_tiers: Tier[];
 };
@@ -63,7 +66,7 @@ export type EventSummary = {
 export type { SeatCell };
 
 const EVENT_FIELDS =
-  "id, slug, title, subtitle, description, starts_at, doors_open_at, time_tba, status, max_seats_per_order, image_path, early_bird_percent, early_bird_starts_at, early_bird_ends_at, group_min_tickets, group_percent, venue:venues(name, city, address, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)";
+  "id, slug, title, subtitle, description, starts_at, doors_open_at, time_tba, status, max_seats_per_order, image_path, early_bird_percent, early_bird_starts_at, early_bird_ends_at, group_min_tickets, group_percent, bundle_buy, bundle_free, venue:venues(name, city, address, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)";
 
 function sortTiers(event: EventSummary): EventSummary {
   const pct = activeEarlyBird(event);
@@ -399,6 +402,8 @@ export type EventForAdmin = {
   early_bird_ends_at: string | null;
   group_min_tickets: number | null;
   group_percent: number | null;
+  bundle_buy: number | null;
+  bundle_free: number | null;
   venue: { name: string; city: string; layout: { markers?: VenueMarker[] } | null } | null;
   ticket_tiers: Tier[];
 };
@@ -409,7 +414,7 @@ export async function getEventForAdmin(id: string): Promise<EventForAdmin | null
   const { data } = await supabase
     .from("events")
     .select(
-      "id, slug, title, subtitle, description, status, starts_at, doors_open_at, time_tba, max_seats_per_order, venue_id, image_path, early_bird_percent, early_bird_starts_at, early_bird_ends_at, group_min_tickets, group_percent, venue:venues(name, city, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)"
+      "id, slug, title, subtitle, description, status, starts_at, doors_open_at, time_tba, max_seats_per_order, venue_id, image_path, early_bird_percent, early_bird_starts_at, early_bird_ends_at, group_min_tickets, group_percent, bundle_buy, bundle_free, venue:venues(name, city, layout), ticket_tiers(id, name, price, color, sort_order, invitation_only)"
     )
     .eq("id", id)
     .maybeSingle();
@@ -508,4 +513,50 @@ export async function getTeam(): Promise<TeamMember[]> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("admin_list_team");
   return (data ?? []) as TeamMember[];
+}
+
+// Homepage text, logo and announcement bar (one row, edited in /admin/site).
+export type SiteSettings = {
+  logo_path: string | null;
+  hero_kicker: string;
+  hero_title: string;
+  hero_text: string;
+  hero_button: string;
+  ticker_text: string;
+  discover_kicker: string;
+  discover_title: string;
+  discover_text: string;
+  footer_text: string;
+  announcement_on: boolean;
+  announcement_text: string;
+  announcement_link: string | null;
+  announcement_ends_at: string | null;
+};
+
+export const DEFAULT_SITE: SiteSettings = {
+  logo_path: null,
+  hero_kicker: "THE ART OF LISTENING",
+  hero_title: "Where music\nbecomes *memory.*",
+  hero_text: "Step into an intimate world of extraordinary chamber music. Your next unforgettable evening begins here.",
+  hero_button: "Explore tickets",
+  ticker_text: "CHAMBER MUSIC ✦ TIMELESS EXPERIENCES ✦ JAKARTA",
+  discover_kicker: "CURATED FOR YOU",
+  discover_title: "Discover the *extraordinary.*",
+  discover_text: "Every performance is a story waiting to be heard.",
+  footer_text: "Made for the love of music",
+  announcement_on: false,
+  announcement_text: "",
+  announcement_link: null,
+  announcement_ends_at: null,
+};
+
+// Cached per request, so the layout, nav and page share one query. Falls back to the defaults.
+export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("site_settings").select("*").eq("id", 1).maybeSingle();
+  return data ? { ...DEFAULT_SITE, ...(data as Partial<SiteSettings>) } : DEFAULT_SITE;
+});
+
+export function announcementVisible(s: SiteSettings): boolean {
+  return s.announcement_on && s.announcement_text.trim() !== "" && (!s.announcement_ends_at || Date.parse(s.announcement_ends_at) > Date.now());
 }
