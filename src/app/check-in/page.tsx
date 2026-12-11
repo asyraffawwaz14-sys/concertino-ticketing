@@ -43,6 +43,9 @@ export default async function CheckIn({ searchParams }: { searchParams: Promise<
         <div className="eyebrow">DOOR CHECK-IN</div>
         <h2 style={{ marginBottom: 6 }}>{showLabel}</h2>
         <p className="muted" style={{ marginTop: 0 }}>{formatEventDate(current.starts_at, current.time_tba)}</p>
+        <Link href={`/check-in/guests?event=${current.id}`} className="text-link" style={{ color: "#743b42" }}>
+          Guest without an e-ticket? Open the seat list
+        </Link>
 
         {events.length > 1 && (
           <nav className="admin-tabs" aria-label="Choose show">

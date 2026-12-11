@@ -560,3 +560,29 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
 export function announcementVisible(s: SiteSettings): boolean {
   return s.announcement_on && s.announcement_text.trim() !== "" && (!s.announcement_ends_at || Date.parse(s.announcement_ends_at) > Date.now());
 }
+
+export type SeatGuest = {
+  seat_id: string;
+  row_label: string;
+  seat_number: number;
+  tier: string;
+  tier_color: string;
+  status: "available" | "held" | "sold" | "blocked" | "checked_in";
+  ticket_id: string | null;
+  checked_in_at: string | null;
+  order_code: string | null;
+  buyer_name: string | null;
+  buyer_email: string | null;
+  invitation: boolean;
+  promo_code: string | null;
+  promo_label: string | null;
+  guest_name: string | null;
+};
+
+// Staff only: every seat of a show with the person in it.
+export async function getSeatList(eventId: string): Promise<SeatGuest[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("staff_seat_list", { p_event_id: eventId });
+  if (error) throw error;
+  return data as SeatGuest[];
+}
