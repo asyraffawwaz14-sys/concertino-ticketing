@@ -102,6 +102,9 @@ export default function PromoForm({ eventId }: { eventId: string | null }) {
             <option key={k} value={k}>{v}</option>
           ))}
         </select>
+        {category === "kol" && (
+          <span className="muted" style={{ fontWeight: 400 }}>KOL codes don&apos;t combine with other offers (early bird, group, buy X get Y free).</span>
+        )}
       </label>
       <label>
         Who is it for?

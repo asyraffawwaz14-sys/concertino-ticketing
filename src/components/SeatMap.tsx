@@ -208,6 +208,8 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
   const bundleWins = bundle !== null && freeCount(allSeats.length) > 0 && sum(allSeats) < allSeats.reduce((n, s) => n + priceAt(s, pctFor(allSeats.length)), 0);
   const total = sum([...held, ...pickedSeats]);
   const heldTotal = sum(held);
+  // KOL codes replace every other offer (held_seat_prices does the same on the server).
+  const kolApplied = promo?.category === "kol";
   const clock = secondsLeft !== null ? `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}` : "";
 
   return (
@@ -342,13 +344,15 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
             <p className="promo-applied" role="status">
               <strong>{promo.code}</strong> · {PROMO_CATEGORY_LABEL[promo.category]} ·{" "}
               {promo.total === 0 ? "Complimentary seats" : `−Rp${promo.discount.toLocaleString("id-ID")}`}
+              {kolApplied && " · Other offers don't apply with this code."}
+              {kolApplied && promo.total > heldTotal && ` Without it you'd pay Rp${heldTotal.toLocaleString("id-ID")}.`}
             </p>
           )}
           {promoMessage && <p className="small" style={{ color: "#a03434", margin: 0 }}>{promoMessage}</p>}
         </form>
       )}
 
-      {bundle && (
+      {bundle && !kolApplied && (
         <p className="group-offer-note" role="status">
           {bundleWins
             ? `Buy ${bundle.buy} get ${bundle.free} free applied: ${freeCount(seatCount)} free ticket${freeCount(seatCount) === 1 ? "" : "s"} (the cheapest).`
@@ -361,7 +365,7 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
         </p>
       )}
 
-      {groupOffer && groupOffer.percent > (earlyBird ?? 0) && !bundleWins && (
+      {groupOffer && groupOffer.percent > (earlyBird ?? 0) && !bundleWins && !kolApplied && (
         <p className="group-offer-note" role="status">
           {groupActive
             ? `Group offer applied: ${groupOffer.percent}% off for ${seatCount} tickets.`
@@ -384,7 +388,7 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
           <strong>
             {promo && picked.length === 0 ? (
               <>
-                <s className="muted" style={{ fontWeight: 400, marginRight: 6 }}>Rp{total.toLocaleString("id-ID")}</s>
+                <s className="muted" style={{ fontWeight: 400, marginRight: 6 }}>Rp{promo.subtotal.toLocaleString("id-ID")}</s>
                 Rp{promo.total.toLocaleString("id-ID")}
               </>
             ) : (
