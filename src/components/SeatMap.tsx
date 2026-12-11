@@ -32,6 +32,8 @@ type Props = {
   earlyBird?: number | null;
   /** Group offer: percent off when one order has at least `min` tickets. */
   groupOffer?: { min: number; percent: number } | null;
+  /** Code from an invitation link: filled in and applied as soon as seats are held. */
+  linkCode?: string | null;
   /** Buy X get Y free: in every X+Y tickets the Y cheapest are free. */
   bundle?: { buy: number; free: number } | null;
 };
@@ -50,14 +52,14 @@ function useCountdown(until: string | null) {
   return Math.max(0, Math.floor((new Date(until).getTime() - now) / 1000));
 }
 
-export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, signedIn, markers = [], earlyBird = null, groupOffer = null, bundle = null }: Props) {
+export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, signedIn, markers = [], earlyBird = null, groupOffer = null, bundle = null, linkCode = null }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [seats, setSeats] = useState(initialSeats);
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [promoInput, setPromoInput] = useState("");
+  const [promoInput, setPromoInput] = useState(linkCode ?? "");
   const [promo, setPromo] = useState<PromoPreview | null>(null);
   const [promoMessage, setPromoMessage] = useState("");
 
@@ -70,6 +72,9 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
   // A preview is only valid for the exact seats it was computed on.
   useEffect(() => {
     setPromo(null);
+    if (heldKey && linkCode && promoInput === linkCode) checkCode(linkCode);
+    // Runs only when the held seats change; the typed code is read as it is at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heldKey]);
 
   const refresh = useCallback(async () => {
@@ -122,7 +127,7 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
 
   async function hold() {
     if (!signedIn) {
-      router.push(`/login?next=${encodeURIComponent(`/events/${slug}/seats`)}`);
+      router.push(`/login?next=${encodeURIComponent(`/events/${slug}/seats${linkCode ? `?invite=${linkCode}` : ""}`)}`);
       return;
     }
     setBusy(true);
@@ -145,7 +150,10 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
   async function applyPromo(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const code = promoInput.trim();
-    if (!code) return;
+    if (code) await checkCode(code);
+  }
+
+  async function checkCode(code: string) {
     setBusy(true);
     setPromoMessage("");
     const { data, error } = await supabase.rpc("check_promo", { p_event_id: eventId, p_code: code });

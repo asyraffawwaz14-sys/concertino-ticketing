@@ -267,10 +267,12 @@ export type PromoCode = {
   active: boolean;
   notes: string | null;
   includes_vvip: boolean;
+  event_id: string | null;
   created_at: string;
 };
 
 export type PromoWithUsage = PromoCode & {
+  emails: { sent_to: string; sent_at: string }[];
   uses: number;
   seats: number;
   discountGiven: number;
@@ -281,7 +283,7 @@ export type PromoWithUsage = PromoCode & {
 export async function getPromoCodesWithUsage(): Promise<PromoWithUsage[]> {
   const supabase = await createClient();
   const [{ data: codes, error }, { data: orders }] = await Promise.all([
-    supabase.from("promo_codes").select("*").order("created_at", { ascending: false }),
+    supabase.from("promo_codes").select("*, emails:promo_code_emails(sent_to, sent_at)").order("created_at", { ascending: false }),
     supabase
       .from("orders")
       .select("code, status, expires_at, discount, promo_code_id, customer_name, customer_email, order_items(seat:seats(row_label, seat_number))")
@@ -304,7 +306,7 @@ export async function getPromoCodesWithUsage(): Promise<PromoWithUsage[]> {
     return s === "paid" || s === "pending";
   });
 
-  return (codes as PromoCode[]).map((c) => {
+  return (codes as (PromoCode & Pick<PromoWithUsage, "emails">)[]).map((c) => {
     const mine = live.filter((o) => o.promo_code_id === c.id);
     return {
       ...c,

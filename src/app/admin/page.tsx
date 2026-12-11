@@ -6,6 +6,7 @@ import OrderActions from "@/components/OrderActions";
 import PaymentSettingsForm from "@/components/PaymentSettingsForm";
 import PromoForm from "@/components/PromoForm";
 import PromoToggle from "@/components/PromoToggle";
+import SendInvite from "@/components/SendInvite";
 import TeamManager from "@/components/TeamManager";
 import { createClient } from "@/lib/supabase/server";
 import { PROMO_CATEGORY_LABEL } from "@/lib/seats";
@@ -163,7 +164,31 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                               ))
                             )}
                           </td>
-                          <td>{expired ? <span className="small muted">Expired</span> : <PromoToggle id={p.id} active={p.active} />}</td>
+                          <td>
+                            {expired ? (
+                              <span className="small muted">Expired</span>
+                            ) : (
+                              <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
+                                {p.active && (p.max_uses === null || p.uses < p.max_uses) && (
+                                  <SendInvite
+                                    promoId={p.id}
+                                    code={p.code}
+                                    label={p.label}
+                                    shows={events
+                                      .filter((e) => e.status === "published" && (!p.event_id || p.event_id === e.id))
+                                      .map((e) => ({ id: e.id, label: e.subtitle ?? e.title }))}
+                                    sentTo={p.emails.map((m) => m.sent_to)}
+                                  />
+                                )}
+                                <PromoToggle id={p.id} active={p.active} />
+                              </div>
+                            )}
+                            {[...p.emails]
+                              .sort((a, b) => b.sent_at.localeCompare(a.sent_at))
+                              .map((m) => (
+                                <div key={m.sent_at} className="small muted">Emailed {m.sent_to} · {when(m.sent_at)}</div>
+                              ))}
+                          </td>
                         </tr>
                       );
                     })}

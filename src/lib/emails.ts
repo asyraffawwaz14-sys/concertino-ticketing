@@ -121,3 +121,45 @@ ${orderSummary(o)}
   const text = `${greet(o)}\n\nWe couldn't verify the payment for order ${o.code}, so the seats were released.${o.review_note ? ` Note: ${o.review_note}` : ""} Reply to this email if you believe this is a mistake.`;
   return { subject: `Payment not verified · ${o.code}`, html, text };
 }
+
+export type InviteEmail = {
+  name: string;
+  message: string;
+  code: string;
+  free: boolean;
+  /** e.g. "up to 2 complimentary seats" or "20% off your tickets" */
+  benefit: string;
+  excludesVvip: boolean;
+  validUntil: string | null;
+  event: { title: string; subtitle: string | null; when: string; venue: string };
+  link: string;
+};
+
+export function invitationEmail(i: InviteEmail) {
+  const p = `style="line-height:1.7;color:#5f5552;font-size:15px;margin:0 0 18px"`;
+  const show = i.event.subtitle ?? i.event.title;
+  const conditions = [i.excludesVvip ? "Not valid for VVIP seats." : "", i.validUntil ? `Please book before ${i.validUntil}.` : ""].filter(Boolean).join(" ");
+  const steps = [
+    "Sign in to your Concertino account, or create a free one.",
+    "Open the button above again, choose your seats and hold them.",
+    `Your code is filled in for you. If it isn't, enter ${i.code} and press Apply.`,
+    i.free ? "Confirm. Your e-tickets arrive by email." : "Complete the payment. Your e-tickets arrive by email.",
+  ];
+  const html = shell(
+    i.free ? "YOU'RE INVITED" : "A SPECIAL OFFER FOR YOU",
+    i.free ? "Join us for an evening of music" : "Your personal code",
+    `<p ${p}>Hi ${esc(i.name)},</p>
+${i.message ? `<p ${p}>${esc(i.message).replace(/\r?\n/g, "<br>")}</p>` : ""}
+<p ${p}>${i.free ? "Concertino Jakarta is delighted to offer you" : "Concertino Jakarta would like to offer you"} <strong>${esc(i.benefit)}</strong> for:</p>
+<p style="margin:0 0 4px;font-size:15px"><strong>${esc(i.event.title)}</strong>${i.event.subtitle ? ` · ${esc(i.event.subtitle)}` : ""}</p>
+<p style="margin:0 0 20px;color:#6f6461;font-size:13px">${esc(i.event.when)} · ${esc(i.event.venue)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><td style="background:#2b1119;padding:18px;text-align:center">
+<div style="font-size:10px;letter-spacing:.2em;color:#c9a36c">YOUR CODE</div>
+<div style="font-family:Georgia,serif;font-size:26px;letter-spacing:.06em;color:#f7e9d9;margin-top:6px">${esc(i.code)}</div></td></tr></table>
+<p style="margin:0 0 20px">${button(esc(i.link), "Choose your seats")}</p>
+<ol style="line-height:1.7;color:#5f5552;font-size:14px;margin:0 0 16px;padding-left:20px">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+<p style="line-height:1.6;color:#98857a;font-size:12px;margin:0">${conditions ? `${esc(conditions)} ` : ""}Seats are subject to availability. This code is personal, so please don't share it.</p>`
+  );
+  const text = `Hi ${i.name},\n\n${i.message ? `${i.message}\n\n` : ""}Concertino Jakarta would like to offer you ${i.benefit} for ${i.event.title}${i.event.subtitle ? ` · ${i.event.subtitle}` : ""}.\n${i.event.when} · ${i.event.venue}\n\nYour code: ${i.code}\nChoose your seats: ${i.link}\n\n${steps.map((s, n) => `${n + 1}. ${s}`).join("\n")}\n\n${conditions ? `${conditions} ` : ""}Seats are subject to availability. This code is personal, so please don't share it.`;
+  return { subject: i.free ? `You're invited · ${show} · Concertino Jakarta` : `Your special code · ${show} · Concertino Jakarta`, html, text };
+}

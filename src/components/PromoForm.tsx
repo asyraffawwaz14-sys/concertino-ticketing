@@ -86,7 +86,7 @@ export default function PromoForm({ eventId }: { eventId: string | null }) {
       );
       return;
     }
-    setMessage(`Created ${code}. Share it with ${label || "the guest"}.`);
+    setMessage(`Created ${code}. Use “Send by email” in the list below to send it to ${label || "the guest"}.`);
     setLabel("");
     setNotes("");
     setCode(generateCode(PREFIX[category]));
