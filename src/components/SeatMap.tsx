@@ -34,6 +34,8 @@ type Props = {
   groupOffer?: { min: number; percent: number } | null;
   /** Code from an invitation link: filled in and applied as soon as seats are held. */
   linkCode?: string | null;
+  /** Account name, filled in for the first ticket. */
+  myName?: string | null;
   /** Buy X get Y free: in every X+Y tickets the Y cheapest are free. */
   bundle?: { buy: number; free: number } | null;
 };
@@ -52,7 +54,7 @@ function useCountdown(until: string | null) {
   return Math.max(0, Math.floor((new Date(until).getTime() - now) / 1000));
 }
 
-export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, signedIn, markers = [], earlyBird = null, groupOffer = null, bundle = null, linkCode = null }: Props) {
+export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, signedIn, markers = [], earlyBird = null, groupOffer = null, bundle = null, linkCode = null, myName = null }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [seats, setSeats] = useState(initialSeats);
@@ -62,6 +64,7 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
   const [promoInput, setPromoInput] = useState(linkCode ?? "");
   const [promo, setPromo] = useState<PromoPreview | null>(null);
   const [promoMessage, setPromoMessage] = useState("");
+  const [names, setNames] = useState<Record<string, string>>({});
 
   const tierById = useMemo(() => new Map(tiers.map((t) => [t.id, t])), [tiers]);
   const held = seats.filter((s) => s.mine);
@@ -166,13 +169,22 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
     setBusy(false);
   }
 
+  // The first ticket defaults to the buyer; the others have to be filled in.
+  const nameOf = (s: SeatCell) => names[s.id] ?? (s.id === held[0]?.id ? myName ?? "" : "");
+
   async function checkout() {
+    const missing = held.filter((s) => !nameOf(s).trim());
+    if (missing.length) {
+      setMessage(`Enter a guest name for seat ${missing.map((s) => `${s.row}${s.number}`).join(", ")}.`);
+      document.getElementById(`name-${missing[0].id}`)?.focus();
+      return;
+    }
     setBusy(true);
     setMessage("");
     const res = await fetch("/api/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ eventId, promoCode: promo?.code ?? null }),
+      body: JSON.stringify({ eventId, promoCode: promo?.code ?? null, names: Object.fromEntries(held.map((s) => [s.id, nameOf(s).trim()])) }),
     });
     const body = (await res.json().catch(() => ({}))) as { url?: string; code?: string; error?: string };
     if (body.url) {
@@ -318,6 +330,37 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
       )}
 
       {message && <p className="demo-message" role="alert">{message}</p>}
+
+      {held.length > 0 && (
+        <fieldset className="promo-box guest-names">
+          <legend className="small">Names on the tickets</legend>
+          <p className="small muted" style={{ margin: 0 }}>Who will sit in each seat? You can change the names later, until the guest arrives.</p>
+          {held.map((s) => (
+            <label key={s.id} htmlFor={`name-${s.id}`}>
+              <span>Seat {label(s)}</span>
+              <input
+                id={`name-${s.id}`}
+                className="field"
+                value={nameOf(s)}
+                onChange={(e) => setNames((n) => ({ ...n, [s.id]: e.target.value }))}
+                placeholder="Guest name"
+                maxLength={120}
+                autoComplete="off"
+              />
+            </label>
+          ))}
+          {held.length > 1 && nameOf(held[0]).trim() && (
+            <button
+              type="button"
+              className="text-button"
+              style={{ color: "#743b42", marginLeft: 0, justifySelf: "start" }}
+              onClick={() => setNames(Object.fromEntries(held.map((s) => [s.id, nameOf(held[0])])))}
+            >
+              Use “{nameOf(held[0]).trim()}” for every seat
+            </button>
+          )}
+        </fieldset>
+      )}
 
       {held.length > 0 && (
         <form className="promo-box" onSubmit={applyPromo}>

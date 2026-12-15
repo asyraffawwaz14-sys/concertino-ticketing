@@ -122,6 +122,17 @@ export async function getCurrentRole(): Promise<Role | null> {
   return (data?.role as Role | undefined) ?? "customer";
 }
 
+// Name of the signed-in account, to prefill the first ticket.
+export async function getMyName(): Promise<string | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+  return (data?.full_name as string | null | undefined) ?? null;
+}
+
 const JAKARTA = "Asia/Jakarta";
 
 export function formatEventDate(iso: string | null, timeTba = false) {
@@ -170,11 +181,11 @@ export type OrderDetail = {
   discount: number;
   promo_code: string | null;
   event: { slug: string; title: string; subtitle: string | null; starts_at: string | null; time_tba: boolean } | null;
-  order_items: { price: number; seat: { row_label: string; seat_number: number }; tier: { name: string } }[];
+  order_items: { price: number; seat_id: string; guest_name: string | null; seat: { row_label: string; seat_number: number }; tier: { name: string } }[];
 };
 
 const ORDER_FIELDS =
-  "id, code, status, total, expires_at, payment_url, payment_type, paid_at, created_at, payment_method, proof_path, proof_uploaded_at, review_note, customer_email, customer_name, subtotal, discount, promo_code, event:events(slug, title, subtitle, starts_at, time_tba), order_items(price, seat:seats(row_label, seat_number), tier:ticket_tiers(name))";
+  "id, code, status, total, expires_at, payment_url, payment_type, paid_at, created_at, payment_method, proof_path, proof_uploaded_at, review_note, customer_email, customer_name, subtotal, discount, promo_code, event:events(slug, title, subtitle, starts_at, time_tba), order_items(price, seat_id, guest_name, seat:seats(row_label, seat_number), tier:ticket_tiers(name))";
 
 // A pending order past its payment window is effectively expired, even before Midtrans tells us.
 export function effectiveStatus(order: Pick<OrderDetail, "status" | "expires_at">): OrderStatus {
@@ -332,6 +343,8 @@ export type Ticket = {
   status: TicketStatus;
   checked_in_at: string | null;
   created_at: string;
+  /** Name on the ticket; falls back to the buyer. */
+  guest_name: string | null;
   order: { code: string; customer_name: string | null; customer_email: string | null; payment_type: string | null } | null;
   event: { slug: string; title: string; subtitle: string | null; starts_at: string | null; time_tba: boolean; venue: { name: string; city: string } | null } | null;
   seat: { section: string; row_label: string; seat_number: number } | null;
@@ -339,7 +352,7 @@ export type Ticket = {
 };
 
 const TICKET_FIELDS =
-  "id, token, status, checked_in_at, created_at, order:orders(code, customer_name, customer_email, payment_type), event:events(slug, title, subtitle, starts_at, time_tba, venue:venues(name, city)), seat:seats(section, row_label, seat_number), tier:ticket_tiers(name, color)";
+  "id, token, status, checked_in_at, created_at, guest_name, order:orders(code, customer_name, customer_email, payment_type), event:events(slug, title, subtitle, starts_at, time_tba, venue:venues(name, city)), seat:seats(section, row_label, seat_number), tier:ticket_tiers(name, color)";
 
 const bySeat = (a: Ticket, b: Ticket) =>
   (a.seat?.row_label ?? "").localeCompare(b.seat?.row_label ?? "") || (a.seat?.seat_number ?? 0) - (b.seat?.seat_number ?? 0);
@@ -461,7 +474,7 @@ export async function getDoorStats(eventId: string): Promise<DoorStats> {
     supabase
       .from("check_ins")
       .select(
-        "id, result, created_at, ticket_id, ticket:tickets(seat:seats(row_label, seat_number), tier:ticket_tiers(name), order:orders(customer_name, customer_email))"
+        "id, result, created_at, ticket_id, ticket:tickets(guest_name, seat:seats(row_label, seat_number), tier:ticket_tiers(name))"
       )
       .eq("event_id", eventId)
       .order("created_at", { ascending: false })
@@ -487,7 +500,7 @@ export async function getDoorStats(eventId: string): Promise<DoorStats> {
     ticket: {
       seat: { row_label: string; seat_number: number } | null;
       tier: { name: string } | null;
-      order: { customer_name: string | null; customer_email: string | null } | null;
+      guest_name: string | null;
     } | null;
   };
   const recent = ((log ?? []) as unknown as L[]).map((l) => ({
@@ -496,7 +509,7 @@ export async function getDoorStats(eventId: string): Promise<DoorStats> {
     created_at: l.created_at,
     ticket_id: l.ticket_id,
     seat: l.ticket?.seat ? `${l.ticket.seat.row_label}${l.ticket.seat.seat_number}` : null,
-    guest: l.ticket?.order?.customer_name ?? l.ticket?.order?.customer_email ?? null,
+    guest: l.ticket?.guest_name ?? null,
     tier: l.ticket?.tier?.name ?? null,
   }));
 

@@ -246,7 +246,14 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                         <br />
                         <span className="small muted">{o.customer_email}</span>
                       </td>
-                      <td>{seats}</td>
+                      <td>
+                        {seats}
+                        {o.order_items
+                          .filter((i) => i.guest_name)
+                          .map((i) => (
+                            <div key={i.seat_id} className="small muted">{i.seat.row_label}{i.seat.seat_number}: {i.guest_name}</div>
+                          ))}
+                      </td>
                       <td>{formatRupiah(o.total)}</td>
                       <td>
                         <Badge order={o} />

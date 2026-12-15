@@ -12,7 +12,7 @@ export type EmailOrder = {
   items: { seat: string; tier: string; price: number }[];
 };
 
-export type EmailTicket = { seat: string; tier: string; tierColor: string; cid: string };
+export type EmailTicket = { guest: string | null; seat: string; tier: string; tierColor: string; cid: string };
 
 const rupiah = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -87,6 +87,7 @@ export function ticketsEmail(o: EmailOrder, tickets: EmailTicket[], origin: stri
 <div style="font-size:10px;letter-spacing:.2em;color:#c9a36c">SEAT</div>
 <div style="font-family:Georgia,serif;font-size:26px">${esc(t.seat)}</div>
 <div style="font-size:13px;margin-top:4px"><span style="display:inline-block;width:10px;height:10px;background:${t.tierColor};margin-right:6px"></span>${esc(t.tier)}</div>
+${t.guest ? `<div style="font-size:15px;margin-top:8px">${esc(t.guest)}</div>` : ""}
 </td></tr>
 <tr><td style="padding:16px;text-align:center"><img src="cid:${t.cid}" width="200" height="200" alt="Ticket QR for seat ${esc(t.seat)}" style="display:block;margin:0 auto;border:0">
 <div style="font-size:10px;letter-spacing:.24em;font-weight:bold;margin-top:8px;color:#2c1821">ADMIT ONE</div></td></tr></table>`
@@ -103,7 +104,7 @@ ${orderSummary(o)}
 <p style="margin:8px 0 0">${button(`${origin}/tickets`, "Open my tickets")}</p>
 <p style="line-height:1.6;color:#98857a;font-size:12px;margin:18px 0 0">Tip: your tickets are also always available under <strong>My tickets</strong> in your Concertino account.</p>`
   );
-  const text = `${greet(o)}\n\nYour e-tickets for order ${o.code} are ready (${tickets.map((t) => `${t.seat} ${t.tier}`).join(", ")}). Open them at ${origin}/tickets and show each QR at the entrance.`;
+  const text = `${greet(o)}\n\nYour e-tickets for order ${o.code} are ready (${tickets.map((t) => `${t.seat} ${t.tier}${t.guest ? ` for ${t.guest}` : ""}`).join(", ")}). Open them at ${origin}/tickets and show each QR at the entrance.`;
   return { subject: `Your e-tickets · ${o.event?.subtitle ?? o.event?.title ?? "Concertino Jakarta"} · ${o.code}`, html, text };
 }
 
@@ -143,7 +144,7 @@ export function invitationEmail(i: InviteEmail) {
     "Sign in to your Concertino account, or create a free one.",
     "Open the button above again, choose your seats and hold them.",
     `Your code is filled in for you. If it isn't, enter ${i.code} and press Apply.`,
-    i.free ? "Confirm. Your e-tickets arrive by email." : "Complete the payment. Your e-tickets arrive by email.",
+    i.free ? "Enter a name for each ticket and confirm. Your e-tickets arrive by email." : "Enter a name for each ticket and complete the payment. Your e-tickets arrive by email.",
   ];
   const html = shell(
     i.free ? "YOU'RE INVITED" : "A SPECIAL OFFER FOR YOU",

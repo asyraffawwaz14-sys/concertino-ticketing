@@ -53,7 +53,7 @@ export default async function Scan({ params }: { params: Promise<{ token: string
                 Seat {ticket.seat?.row_label}
                 {ticket.seat?.seat_number} · {ticket.tier?.name}
               </p>
-              <p>{ticket.order?.customer_name ?? ticket.order?.customer_email}</p>
+              <p>{ticket.guest_name}</p>
               <p className="small muted">
                 <strong>{ticket.event?.subtitle ?? ticket.event?.title}</strong> · {formatEventDate(ticket.event?.starts_at ?? null, ticket.event?.time_tba)}
                 <br />

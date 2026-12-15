@@ -41,7 +41,7 @@ export default async function TicketCard({ ticket, origin, compact }: { ticket: 
           </div>
           <div>
             <dt>GUEST</dt>
-            <dd>{ticket.order?.customer_name ?? ticket.order?.customer_email ?? "—"}</dd>
+            <dd>{ticket.guest_name ?? "—"}</dd>
           </div>
         </dl>
         <p className="ticket-code">
@@ -55,6 +55,11 @@ export default async function TicketCard({ ticket, origin, compact }: { ticket: 
         {compact && (
           <Link href={`/tickets/${ticket.id}`} className="small" style={{ textDecoration: "underline" }}>
             Open full screen
+          </Link>
+        )}
+        {compact && !used && ticket.order && (
+          <Link href={`/orders/${ticket.order.code}#names`} className="small" style={{ textDecoration: "underline" }}>
+            Change name
           </Link>
         )}
       </div>

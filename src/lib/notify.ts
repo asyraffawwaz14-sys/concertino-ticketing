@@ -98,10 +98,10 @@ export async function notifyTickets(supabase: SupabaseClient, orderId: string, o
   await once(supabase, orderId, "tickets", async () => {
     const { data } = await supabase
       .from("tickets")
-      .select("token, seat:seats(row_label, seat_number), tier:ticket_tiers(name, color)")
+      .select("token, guest_name, seat:seats(row_label, seat_number), tier:ticket_tiers(name, color)")
       .eq("order_id", orderId)
       .neq("status", "void");
-    type T = { token: string; seat: { row_label: string; seat_number: number }; tier: { name: string; color: string } };
+    type T = { token: string; guest_name: string | null; seat: { row_label: string; seat_number: number }; tier: { name: string; color: string } };
     const rows = ((data ?? []) as unknown as T[]).sort(
       (a, b) => a.seat.row_label.localeCompare(b.seat.row_label) || a.seat.seat_number - b.seat.seat_number
     );
@@ -118,7 +118,7 @@ export async function notifyTickets(supabase: SupabaseClient, orderId: string, o
     );
     const mail = ticketsEmail(
       order,
-      rows.map((t, i) => ({ seat: `${t.seat.row_label}${t.seat.seat_number}`, tier: t.tier.name, tierColor: t.tier.color, cid: `ticket-${i}@concertino` })),
+      rows.map((t, i) => ({ guest: t.guest_name, seat: `${t.seat.row_label}${t.seat.seat_number}`, tier: t.tier.name, tierColor: t.tier.color, cid: `ticket-${i}@concertino` })),
       origin
     );
     return sendMail({ to: order.customer_email!, ...mail, attachments });

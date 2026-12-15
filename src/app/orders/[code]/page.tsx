@@ -4,6 +4,7 @@ import Nav from "@/components/Nav";
 import AutoRefresh from "@/components/AutoRefresh";
 import ProofUpload from "@/components/ProofUpload";
 import CancelOrder from "@/components/CancelOrder";
+import GuestNames from "@/components/GuestNames";
 import {
   getMyOrder,
   getPaymentSettings,
@@ -190,6 +191,16 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
             </p>
           )}
         </section>
+
+        {(status === "paid" || status === "pending") && (
+          <section id="names" className="account-box" style={{ marginTop: 24, minHeight: 0 }}>
+            <h2 style={{ marginTop: 0 }}>Names on the tickets</h2>
+            <GuestNames
+              orderId={order.id}
+              seats={items.map((i) => ({ id: i.seat_id, label: `${i.seat.row_label}${i.seat.seat_number}`, name: i.guest_name ?? "" }))}
+            />
+          </section>
+        )}
 
         <div className="flex" style={{ marginTop: 30 }}>
           {status === "paid" && (

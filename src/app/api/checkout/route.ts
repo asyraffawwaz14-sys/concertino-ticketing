@@ -25,7 +25,11 @@ type Item = {
 };
 
 export async function POST(request: NextRequest) {
-  const { eventId, promoCode } = (await request.json().catch(() => ({}))) as { eventId?: string; promoCode?: string | null };
+  const { eventId, promoCode, names } = (await request.json().catch(() => ({}))) as {
+    eventId?: string;
+    promoCode?: string | null;
+    names?: Record<string, string>;
+  };
   if (!eventId) {
     return NextResponse.json({ error: "Missing event." }, { status: 400 });
   }
@@ -52,6 +56,13 @@ export async function POST(request: NextRequest) {
       ? "Your seat hold has expired. Please choose your seats again."
       : promoErrorMessage(raw) ?? holdErrorMessage(raw);
     return NextResponse.json({ error: message }, { status: 409 });
+  }
+
+  // Names on the tickets, saved before any e-ticket email goes out. The order stands even if this fails:
+  // the buyer can still enter the names on the order page.
+  if (names && typeof names === "object") {
+    const { error: namesError } = await supabase.rpc("set_ticket_names", { p_order_id: order.id, p_names: names });
+    if (namesError) console.error("ticket names", order.code, namesError);
   }
 
   // Complimentary (invitation) orders are already booked: email the e-tickets right away.
