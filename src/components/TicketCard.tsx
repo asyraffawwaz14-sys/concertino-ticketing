@@ -57,6 +57,11 @@ export default async function TicketCard({ ticket, origin, compact }: { ticket: 
             Open full screen
           </Link>
         )}
+        {compact && (
+          <a href={`/print/tickets?ticket=${ticket.id}`} target="_blank" rel="noreferrer" className="small" style={{ textDecoration: "underline" }}>
+            Print (A5)
+          </a>
+        )}
         {compact && !used && ticket.order && (
           <Link href={`/orders/${ticket.order.code}#names`} className="small" style={{ textDecoration: "underline" }}>
             Change name

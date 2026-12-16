@@ -50,6 +50,8 @@ export default function SeatList({ eventId, seats, isAdmin }: { eventId: string;
       : FILTERS[filter].match(s)
   );
 
+  const ticketsIn = (orderCode: string | null) => seats.filter((s) => s.ticket_id && s.order_code === orderCode).length;
+
   async function checkIn(s: SeatGuest) {
     const who = s.guest_name ?? bookedAs(s);
     if (!window.confirm(`Check in seat ${seatLabel(s)} for ${who}?\n\nNo QR code is scanned, so check the guest's ID or order email first.`)) return;
@@ -188,6 +190,16 @@ export default function SeatList({ eventId, seats, isAdmin }: { eventId: string;
                     <button type="button" className="text-button" style={{ color: "#a03434", marginLeft: 0 }} disabled={busy} onClick={() => undo(s)}>
                       Undo check-in
                     </button>
+                  )}
+                  {s.ticket_id && (
+                    <a href={`/print/tickets?ticket=${s.ticket_id}`} target="_blank" rel="noreferrer" className="text-button" style={{ color: "#743b42", marginLeft: 0 }}>
+                      Print
+                    </a>
+                  )}
+                  {s.ticket_id && ticketsIn(s.order_code) > 1 && (
+                    <a href={`/print/tickets?ticket=${s.ticket_id}&all=1`} target="_blank" rel="noreferrer" className="text-button" style={{ color: "#743b42", marginLeft: 0 }}>
+                      Print order ({ticketsIn(s.order_code)})
+                    </a>
                   )}
                   {canName && editing !== s.seat_id && (
                     <button

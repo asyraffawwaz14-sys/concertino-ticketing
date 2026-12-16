@@ -208,6 +208,11 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
               View e-tickets <ArrowUpRight size={18} />
             </Link>
           )}
+          {status === "paid" && (
+            <a className="text-link" href={`/print/tickets?order=${order.id}`} target="_blank" rel="noreferrer" style={{ color: "#743b42" }}>
+              Print tickets (A5)
+            </a>
+          )}
           {(status === "expired" || status === "cancelled" || status === "failed") && order.event && (
             <Link className="premium-button" href={`/events/${order.event.slug}/seats`}>
               Choose seats again <ArrowUpRight size={18} />

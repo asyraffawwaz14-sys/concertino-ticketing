@@ -1,0 +1,42 @@
+/* A5 portrait, one ticket per page. Loaded only by the print page, so @page doesn't affect other pages. */
+@page { size: A5 portrait; margin: 0; }
+
+.print-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 20px; background: #fff; border-bottom: 1px solid #e6d7c7; }
+.print-bar p { margin: 0; flex: 1; min-width: 220px; font-size: 13px; line-height: 1.5; }
+.print-sheets { display: grid; justify-content: center; gap: 24px; padding: 24px 0 48px; }
+
+/* 209mm, not 210: rounding up would push out an empty page. */
+.print-page { width: 148mm; height: 209mm; padding: 8mm; background: #fff; box-shadow: 0 8px 30px #32131b22; overflow: hidden; }
+.print-ticket { height: 100%; display: flex; flex-direction: column; border: 0.4mm solid #2b1119; color: #2b1119; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.print-ticket p, .print-ticket h2, .print-ticket dl, .print-ticket dd { margin: 0; }
+.print-ticket header { display: grid; place-items: center; height: 18mm; flex: none; background: #2b1119; }
+.print-ticket header img { max-height: 13mm; max-width: 70mm; object-fit: contain; }
+.print-brand { font: 5.5mm Georgia, serif; letter-spacing: .22em; color: #f1d4a3; }
+.print-brand small { display: block; margin-top: 1mm; font-size: 2.6mm; letter-spacing: .4em; }
+.print-event { padding: 5mm 8mm 4mm; display: grid; gap: 1.2mm; font-size: 3.6mm; line-height: 1.4; }
+.print-event h2 { font: 6.6mm/1.15 Georgia, serif; text-wrap: balance; }
+.print-show { font: italic 4.8mm Georgia, serif; color: #7a5326; }
+.print-event small { display: block; font-size: 3mm; color: #5f5552; }
+.print-facts { display: grid; grid-template-columns: 1fr 1fr; margin: 0 8mm !important; border-block: 0.3mm solid #c9a36c; }
+.print-facts > div { padding: 2.4mm 2mm; min-width: 0; }
+.print-facts > div:nth-child(2) { border-left: 0.3mm solid #c9a36c; }
+.print-facts .print-guest { grid-column: 1 / -1; border-top: 0.3mm solid #c9a36c; }
+.print-facts dt { font-size: 2.5mm; letter-spacing: .2em; color: #7a5326; margin-bottom: 1mm; }
+.print-facts dd { font: 7mm/1.15 Georgia, serif; font-variant-numeric: lining-nums; overflow-wrap: anywhere; }
+.print-facts .print-guest dd { font-size: 5mm; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.print-facts i { display: inline-block; width: 3.4mm; height: 3.4mm; margin-right: 2mm; border-radius: 0.6mm; }
+.print-code { flex: 1; min-height: 0; display: grid; align-content: center; justify-items: center; gap: 1mm; }
+.print-code strong { font-size: 3.2mm; letter-spacing: .26em; }
+.print-code span { font: 3.2mm ui-monospace, Menlo, monospace; }
+.print-qr { width: 54mm; height: 54mm; }
+.print-qr svg { display: block; width: 100%; height: 100%; }
+.print-ticket footer { flex: none; padding: 0 10mm 4mm; font-size: 2.7mm; line-height: 1.45; color: #5f5552; }
+
+@media print {
+  body { background: #fff; }
+  .print-bar, .announcement-bar { display: none; }
+  .print-sheets { display: block; padding: 0; }
+  .print-page { box-shadow: none; break-after: page; break-inside: avoid; }
+  .print-page:last-child { break-after: auto; }
+}
+@media screen and (max-width: 600px) { .print-sheets { justify-content: start; overflow-x: auto; padding-inline: 12px; } }

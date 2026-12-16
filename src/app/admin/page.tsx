@@ -278,6 +278,11 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                       <td>
                         <div style={{ display: "grid", gap: 10 }}>
                           {status === "pending" && o.payment_method === "manual" && <OrderReview orderId={o.id} code={o.code} />}
+                          {status === "paid" && (
+                            <a href={`/print/tickets?order=${o.id}`} target="_blank" rel="noreferrer" className="small" style={{ color: "#743b42", textDecoration: "underline" }}>
+                              Print tickets (A5)
+                            </a>
+                          )}
                           <OrderActions orderId={o.id} code={o.code} canCancel={status === "paid" || status === "conflict"} />
                         </div>
                       </td>

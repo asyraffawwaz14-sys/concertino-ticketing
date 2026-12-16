@@ -601,3 +601,52 @@ export async function getSeatList(eventId: string): Promise<SeatGuest[]> {
   if (error) throw error;
   return data as SeatGuest[];
 }
+
+export type PrintableTicket = {
+  id: string;
+  order_id: string;
+  token: string;
+  status: TicketStatus;
+  guest_name: string | null;
+  /** Null for crew, who can't read orders. */
+  order: { code: string } | null;
+  event: {
+    title: string;
+    subtitle: string | null;
+    starts_at: string | null;
+    doors_open_at: string | null;
+    time_tba: boolean;
+    venue: { name: string; city: string; address: string | null } | null;
+  } | null;
+  seat: { row_label: string; seat_number: number } | null;
+  tier: { name: string; color: string } | null;
+};
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+// One ticket, or every ticket of an order (given by the order, or by any ticket in it). RLS limits this to
+// the holder's own tickets, or all tickets for staff.
+export async function getTicketsToPrint(by: { orderId?: string; ticketId?: string; wholeOrder?: boolean }): Promise<PrintableTicket[]> {
+  const supabase = await createClient();
+  let { orderId } = by;
+  if (by.ticketId && by.wholeOrder) {
+    if (!UUID.test(by.ticketId)) return [];
+    const { data } = await supabase.from("tickets").select("order_id").eq("id", by.ticketId).maybeSingle();
+    orderId = data?.order_id;
+  }
+  const [column, value] = orderId ? ["order_id", orderId] : ["id", by.ticketId ?? ""];
+  if (!UUID.test(value)) return [];
+
+  const { data, error } = await supabase
+    .from("tickets")
+    .select(
+      "id, order_id, token, status, guest_name, order:orders(code), event:events(title, subtitle, starts_at, doors_open_at, time_tba, venue:venues(name, city, address)), seat:seats(row_label, seat_number), tier:ticket_tiers(name, color)"
+    )
+    .eq(column, value)
+    .neq("status", "void");
+  if (error) throw error;
+  return (data as unknown as PrintableTicket[]).sort(
+    (a, b) =>
+      (a.seat?.row_label ?? "").localeCompare(b.seat?.row_label ?? "") || (a.seat?.seat_number ?? 0) - (b.seat?.seat_number ?? 0)
+  );
+}
