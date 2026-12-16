@@ -162,5 +162,7 @@ ${i.message ? `<p ${p}>${esc(i.message).replace(/\r?\n/g, "<br>")}</p>` : ""}
 <p style="line-height:1.6;color:#98857a;font-size:12px;margin:0">${conditions ? `${esc(conditions)} ` : ""}Seats are subject to availability. This code is personal, so please don't share it.</p>`
   );
   const text = `Hi ${i.name},\n\n${i.message ? `${i.message}\n\n` : ""}Concertino Jakarta would like to offer you ${i.benefit} for ${i.event.title}${i.event.subtitle ? ` · ${i.event.subtitle}` : ""}.\n${i.event.when} · ${i.event.venue}\n\nYour code: ${i.code}\nChoose your seats: ${i.link}\n\n${steps.map((s, n) => `${n + 1}. ${s}`).join("\n")}\n\n${conditions ? `${conditions} ` : ""}Seats are subject to availability. This code is personal, so please don't share it.`;
-  return { subject: i.free ? `You're invited · ${show} · Concertino Jakarta` : `Your special code · ${show} · Concertino Jakarta`, html, text };
+  // Same invitation for WhatsApp, where *…* is bold. Shorter, because it is read in a chat.
+  const whatsapp = `Hi ${i.name},\n\n${i.message ? `${i.message}\n\n` : ""}${i.free ? "Concertino Jakarta is delighted to offer you" : "Concertino Jakarta would like to offer you"} *${i.benefit}* for:\n\n*${i.event.title}*${i.event.subtitle ? `\n${i.event.subtitle}` : ""}\n${i.event.when}\n${i.event.venue}\n\nYour code: *${i.code}*\nChoose your seats: ${i.link}\n\nSign in or create a free account first, then open the link again. Your code is filled in for you, and your e-tickets arrive by email.\n\n${conditions ? `${conditions} ` : ""}Seats are subject to availability. This code is personal, so please don't share it.`;
+  return { whatsapp, subject: i.free ? `You're invited · ${show} · Concertino Jakarta` : `Your special code · ${show} · Concertino Jakarta`, html, text };
 }

@@ -186,7 +186,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                             {[...p.emails]
                               .sort((a, b) => b.sent_at.localeCompare(a.sent_at))
                               .map((m) => (
-                                <div key={m.sent_at} className="small muted">Emailed {m.sent_to} · {when(m.sent_at)}</div>
+                                <div key={m.sent_at} className="small muted">{m.sent_to.startsWith("+") ? "WhatsApp opened for" : "Emailed"} {m.sent_to} · {when(m.sent_at)}</div>
                               ))}
                           </td>
                         </tr>

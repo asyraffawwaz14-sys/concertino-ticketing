@@ -4,6 +4,7 @@ import { formatEventDate, formatRupiah, getCurrentRole, type PromoCode } from "@
 import { invitationEmail } from "@/lib/emails";
 import { mailConfigured, sendMail } from "@/lib/mailer";
 import { publicOrigin } from "@/lib/origin";
+import { whatsappLink, whatsappNumber } from "@/lib/whatsapp";
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -11,6 +12,8 @@ const fail = (error: string, status = 400) => NextResponse.json({ error }, { sta
 const EMAIL = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 
 // Admin emails an invitation or promo code to a guest. With preview: true it only returns the email.
+// With channel: "whatsapp" nothing is sent from here: it returns a link that opens WhatsApp with the message
+// filled in, and opened: true logs that the admin followed it.
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if ((await getCurrentRole()) !== "admin") return fail("Admins only.", 403);
 
@@ -56,7 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (promo.max_uses && (uses ?? 0) >= promo.max_uses) return fail("This code has already been fully used.");
 
   const seats = promo.max_seats_per_order;
-  const mail = invitationEmail({
+  const { whatsapp, ...mail } = invitationEmail({
     name,
     message,
     code: promo.code,
@@ -77,6 +80,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     },
     link: `${publicOrigin(request)}/events/${event.slug}/seats?invite=${encodeURIComponent(promo.code)}`,
   });
+
+  if (body.channel === "whatsapp") {
+    const number = whatsappNumber(str(body.to));
+    if (!number) return fail("Enter a valid WhatsApp number, for example 0812 3456 7890.");
+    if (body.opened === true) {
+      const { error } = await supabase.from("promo_code_emails").insert({ promo_code_id: promo.id, sent_to: `+${number}` });
+      if (error) console.error("WhatsApp invitation not logged", error);
+    }
+    return NextResponse.json({ text: whatsapp, link: whatsappLink(number, whatsapp), number: `+${number}` });
+  }
 
   if (body.preview === true) return NextResponse.json({ subject: mail.subject, html: mail.html });
 
