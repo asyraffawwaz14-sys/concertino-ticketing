@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Download } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { RESULT_LOOK, jakartaTime, type CheckInResult } from "@/lib/checkin";
@@ -30,8 +31,54 @@ const BADGE: Record<SeatGuest["status"], [string, string]> = {
   blocked: ["closed", "Blocked"],
 };
 
+const STATUS_TEXT: Record<SeatGuest["status"], string> = {
+  available: "Empty",
+  held: "Not paid yet",
+  sold: "Valid ticket",
+  checked_in: "Arrived",
+  blocked: "Blocked",
+};
+
+// Every seat as a CSV file that Excel and Google Sheets open, with a BOM so names keep their accents.
+function downloadCsv(seats: SeatGuest[], show: string) {
+  const time = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Jakarta", dateStyle: "short", timeStyle: "short" }) : "";
+  // A leading = + - @ would make a spreadsheet run the cell as a formula.
+  const cell = (v: string | number | null) => {
+    const text = String(v ?? "");
+    return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
+  };
+  const rows = [
+    ["Seat", "Row", "Number", "Category", "Status", "Guest name", "Booked as", "Buyer name", "Buyer email", "Order", "Invitation", "Code", "Code for", "Arrived at (WIB)"],
+    ...seats.map((s) => [
+      seatLabel(s),
+      s.row_label,
+      s.seat_number,
+      s.tier,
+      STATUS_TEXT[s.status],
+      s.guest_name,
+      s.status === "available" ? "" : bookedAs(s),
+      s.buyer_name,
+      s.buyer_email,
+      s.order_code,
+      s.invitation ? "Yes" : "",
+      s.promo_code,
+      s.promo_label,
+      time(s.checked_in_at),
+    ]),
+  ];
+  const csv = "\uFEFF" + rows.map((r) => r.map(cell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = Object.assign(document.createElement("a"), {
+    href: url,
+    download: `seat-list-${show.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${new Date().toISOString().slice(0, 10)}.csv`,
+  });
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 // Finds a guest by name, email, seat or order code, and admits them without their QR code.
-export default function SeatList({ eventId, seats, isAdmin }: { eventId: string; seats: SeatGuest[]; isAdmin: boolean }) {
+export default function SeatList({ eventId, show, seats, isAdmin }: { eventId: string; show: string; seats: SeatGuest[]; isAdmin: boolean }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("guests");
@@ -96,6 +143,12 @@ export default function SeatList({ eventId, seats, isAdmin }: { eventId: string;
 
   return (
     <div className="panel" style={{ marginTop: 18 }}>
+      <div className="flex" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+        <span className="small muted">{seats.length} seats · {seats.filter((s) => s.ticket_id).length} tickets</span>
+        <button type="button" className="btn btn-outline" style={{ color: "#743b42", padding: "9px 14px" }} onClick={() => downloadCsv(seats, show)}>
+          <Download size={15} style={{ marginRight: 6 }} /> Export seat list (CSV)
+        </button>
+      </div>
       <input
         className="field"
         type="search"

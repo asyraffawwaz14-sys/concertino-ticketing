@@ -41,7 +41,7 @@ export default async function Guests({ searchParams }: { searchParams: Promise<{
                 ))}
               </nav>
             )}
-            <SeatList key={current.id} eventId={current.id} seats={seats} isAdmin={role === "admin"} />
+            <SeatList key={current.id} eventId={current.id} show={current.subtitle ?? current.title} seats={seats} isAdmin={role === "admin"} />
           </>
         ) : (
           <div className="notice">No shows yet.</div>

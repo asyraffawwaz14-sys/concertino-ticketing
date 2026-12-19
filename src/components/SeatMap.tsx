@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Clock3, Tag, X } from "lucide-react";
+import { Clock3, Maximize2, Minus, Plus, Tag, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   holdErrorMessage,
@@ -53,6 +53,12 @@ function useCountdown(until: string | null) {
   if (!until) return null;
   return Math.max(0, Math.floor((new Date(until).getTime() - now) / 1000));
 }
+
+const ZOOM_MIN = 0.3;
+const ZOOM_MAX = 2;
+// Next 10% step up or down, so a fitted zoom such as 37% goes to 40% / 30%.
+const step = (z: number, dir: 1 | -1) =>
+  Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, dir > 0 ? Math.floor(z * 10 + 1e-6) / 10 + 0.1 : Math.ceil(z * 10 - 1e-6) / 10 - 0.1));
 
 export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, signedIn, markers = [], earlyBird = null, groupOffer = null, bundle = null, linkCode = null, myName = null }: Props) {
   const router = useRouter();
@@ -118,6 +124,23 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
   }, [seats]);
 
   const room = maxSeats - held.length;
+
+  // Zoom: phones open on the whole map (shrunk to fit); − / + go up to full size and beyond.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const naturalWidth = useRef(0);
+  const [zoom, setZoom] = useState(1);
+  const fitZoom = useCallback(() => {
+    // clientWidth includes the scroller's 8px side padding.
+    const box = (scrollRef.current?.clientWidth ?? 0) - 16;
+    if (box <= 0 || !naturalWidth.current) return 1;
+    return Math.max(ZOOM_MIN, Math.min(1, Math.floor((box / naturalWidth.current) * 100) / 100));
+  }, []);
+  useLayoutEffect(() => {
+    // Measured once at 100%, before any zoom is applied.
+    if (mapRef.current) naturalWidth.current = mapRef.current.scrollWidth;
+    setZoom(fitZoom());
+  }, [fitZoom]);
 
   function toggle(seat: SeatCell) {
     setMessage("");
@@ -234,9 +257,20 @@ export default function SeatMap({ eventId, slug, initialSeats, tiers, maxSeats, 
 
   return (
     <div className="panel">
-      <p className="seatmap-hint muted small">Swipe sideways to see every block →</p>
-      <div className="seatmap-scroll">
-        <div className={`seatmap ${markers.some((m) => m.placement === "outside") ? "has-outside" : ""}`}>
+      <div className="seatmap-zoom" role="group" aria-label="Zoom the seat map">
+        <button type="button" onClick={() => setZoom((z) => step(z, -1))} disabled={zoom <= ZOOM_MIN} aria-label="Zoom out">
+          <Minus size={16} />
+        </button>
+        <span aria-live="polite">{Math.round(zoom * 100)}%</span>
+        <button type="button" onClick={() => setZoom((z) => step(z, 1))} disabled={zoom >= ZOOM_MAX} aria-label="Zoom in">
+          <Plus size={16} />
+        </button>
+        <button type="button" className="seatmap-fit" onClick={() => setZoom(fitZoom())} aria-label="Fit the whole seat map on screen">
+          <Maximize2 size={14} /> Full map
+        </button>
+      </div>
+      <div className="seatmap-scroll" ref={scrollRef}>
+        <div ref={mapRef} style={{ zoom }} className={`seatmap ${markers.some((m) => m.placement === "outside") ? "has-outside" : ""}`}>
           <div className="stage">STAGE</div>
           {rows.map(({ row, blocks }) => (
             <div key={row} className="seat-row">
